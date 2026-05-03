@@ -30,14 +30,14 @@
 
 **Purpose**: Initialize Nuxt 4.4 scaffold, git repo, and TypeScript configuration.
 
-- [ ] 1.1 **Run Nuxt scaffolding**: `npm create nuxt@latest . -- --typescript --eslint --prettier --docker --playwright` (30 min)
+- [x] 1.1 **Run Nuxt scaffolding**: `npm create nuxt@latest . -- --typescript --eslint --prettier --docker --playwright` (30 min)
   - **Files**: `package.json`, `nuxt.config.ts`, `playwright.config.ts`, scaffolding (~40 files)
   - **Verify**: `npm run dev` works locally on `:3000`
 
-- [ ] 1.2 **Initialize git**: `git init` + commit initial scaffolding with msg `feat: Initialize Nuxt 4.4 scaffolding with TypeScript + ESLint + Prettier + Playwright` (10 min)
+- [x] 1.2 **Initialize git**: `git init` + commit initial scaffolding
   - **Files**: `.git/`, `.gitignore` (update to include `node_modules`, `.nuxt`, `dist`, `.env.local`, `.output`)
 
-- [ ] 1.3 **Configure Nuxt for auto-imports + aliases**: Update `nuxt.config.ts` to set TypeScript strict, components auto-import, composables auto-import, and path aliases (`@` → `./`, `@components` → `./components`, etc.) (15 min)
+- [x] 1.3 **Configure Nuxt for auto-imports + aliases**: Update `nuxt.config.ts`
   - **Verify**: `tsc --noEmit` passes; no missing import errors
 
 ---
@@ -46,18 +46,18 @@
 
 **Purpose**: Multi-stage Dockerfile, docker-compose stack, and environment configuration.
 
-- [ ] 2.1 **Create Dockerfile (multi-stage)**: Build `builder` stage → `prod` and `dev` target stages (45 min)
+- [x] 2.1 **Create Dockerfile (multi-stage)**
   - **Builder stage**: `FROM node:20-alpine`, copy `package*.json`, `npm ci`, copy source, `npm run build`
   - **Prod target**: `FROM node:20-alpine`, install `dumb-init`, copy `.output` + `node_modules` from builder, run as `node` user, health check
   - **Dev target**: `FROM node:20-alpine`, install `nodemon`, expose `:3000 :24678`, bind-mount support
   - **Verify**: `docker build --target dev . -t app:dev` succeeds; `docker build --target prod . -t app:prod` succeeds; prod image < 800 MB
 
-- [ ] 2.2 **Create `.dockerignore`**: Exclude `.nuxt`, `dist`, `.output`, `node_modules`, `.git`, `.env.local`, `docs`, `__tests__`, `.DS_Store` (10 min)
+- [x] 2.2 **Create `.dockerignore`**
 
-- [ ] 2.3 **Create `docker-compose.yml` (prod-like)**: Services: `app` (build prod target, env vars for `NODE_ENV=production`, `NUXT_API_SECRET`, `SAP_API_URL`, `REDIS_URL`), `nginx` (image `nginx:1.27-alpine`, volumes for config + certs); network `apptaller-net`; healthcheck for app (30 min)
+- [x] 2.3 **Create `docker-compose.yml` (prod-like)**
   - **Verify**: `docker-compose up -d` starts both services; app responds on :3000; nginx on :80/443
 
-- [ ] 2.4 **Create `docker-compose.dev.yml`**: Overrides: `target: dev`, `NODE_ENV=development`, bind-mount `.:/app`, expose `:24678`, add `redis` service (image `redis:7-alpine`) (15 min)
+- [x] 2.4 **Create `docker-compose.dev.yml`**
   - **Verify**: `docker-compose -f docker-compose.yml -f docker-compose.dev.yml up` works; HMR available
 
 ---
@@ -66,13 +66,13 @@
 
 **Purpose**: SSL/TLS termination, security headers, static caching, and proxy routing.
 
-- [ ] 3.1 **Create `docker/nginx.conf`**: Upstream `app:3000`, HTTP :80 → 301 HTTPS, SSL/TLS (:443, self-signed dev cert), security headers (`Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `X-XSS-Protection`, `Referrer-Policy`, `Permissions-Policy`), gzip compression, static asset caching (1y for `.js`, `.css`, `.png`, `.jpg`, etc.), API routes (no cache), SSR fallthrough (30 min)
+- [x] 3.1 **Create `docker/nginx.conf`**
   - **Verify**: `nginx -t` passes; `curl -I http://localhost` → 301; `curl -Ik https://localhost` includes all headers
 
-- [ ] 3.2 **Create self-signed cert** (dev only): `openssl req -x509 -newkey rsa:4096 ... docker/certs/{cert.pem,key.pem}` (10 min)
+- [x] 3.2 **Create self-signed cert** (dev only)
   - **Files**: `docker/certs/cert.pem`, `docker/certs/key.pem` (git-ignored; `.gitkeep` placeholder committed)
 
-- [ ] 3.3 **Wire Nginx into `docker-compose.yml`**: Add `nginx` service with volume mounts for `docker/nginx.conf` (ro) + `docker/certs/` (ro), port `:80:80`, `:443:443`, depends-on `app` (10 min)
+- [x] 3.3 **Wire Nginx into `docker-compose.yml`**
   - **Verify**: `docker-compose up` includes nginx without errors
 
 ---
@@ -99,10 +99,10 @@
 
 **Purpose**: Establish environment variable templates and local dev setup.
 
-- [ ] 5.1 **Create `.env.example`**: Template with all keys: `NODE_ENV`, `NUXT_API_SECRET`, `SAP_API_URL`, `SAP_API_VERSION`, `SAP_INTERNAL_SECRET`, `REDIS_URL`, `REDIS_CACHE_TTL`, `SSL_CERT_PATH`, `SSL_KEY_PATH`, `LOG_LEVEL`, `LOG_FORMAT`; comments for Phase 1 vs Phase 3 usage (10 min)
+- [x] 5.1 **Create `.env.example`**
   - **Verify**: `.env.example` committed; contains placeholder values
 
-- [ ] 5.2 **Create `.env.local` (dev only)**: Copy `.env.example` → `.env.local`; customize `NODE_ENV=development`, `NUXT_API_SECRET=dev-key`, `SAP_API_URL=http://localhost:3001` (mock); ensure `.gitignore` includes `.env.local` (5 min)
+- [x] 5.2 **Create `.env.local` (dev only)**
   - **Verify**: `.env.local` exists, is git-ignored, not committed
 
 ---
