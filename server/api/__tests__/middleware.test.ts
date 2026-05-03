@@ -1,7 +1,7 @@
 /**
  * TDD: sbo9 Auth Middleware Stub tests
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { existsSync } from 'fs'
 import { resolve } from 'path'
 import { validateAuthToken, buildRequestLog } from '../sbo9/_middleware'
@@ -20,17 +20,19 @@ describe('sbo9 Middleware - Auth validation', () => {
     expect(() => validateAuthToken(undefined)).toThrowError()
     try {
       validateAuthToken(undefined)
-    } catch (err: any) {
-      expect(err.statusCode).toBe(401)
+    } catch (err: unknown) {
+      const httpError = err as { statusCode?: number }
+      expect(httpError.statusCode).toBe(401)
     }
   })
 
   it('throws 401 error when token is null', () => {
-    expect(() => validateAuthToken(null as any)).toThrowError()
+    expect(() => validateAuthToken(null as unknown as string)).toThrowError()
     try {
-      validateAuthToken(null as any)
-    } catch (err: any) {
-      expect(err.statusCode).toBe(401)
+      validateAuthToken(null as unknown as string)
+    } catch (err: unknown) {
+      const httpError = err as { statusCode?: number }
+      expect(httpError.statusCode).toBe(401)
     }
   })
 
