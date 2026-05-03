@@ -1,0 +1,42 @@
+# Docker build context exclusions
+# Keep the build context lean and avoid secrets
+
+# Node
+node_modules
+npm-debug.log*
+
+# Nuxt build artifacts
+.nuxt
+.output
+.nitro
+.cache
+dist
+
+# Development
+.env.local
+.env.*.local
+
+# Git
+.git
+.gitignore
+
+# Editor / IDE
+.DS_Store
+.fleet
+.idea
+*.swp
+*.swo
+
+# Testing
+__tests__
+coverage
+*.test.ts
+*.spec.ts
+playwright-report
+
+# Documentation
+docs
+README.md
+
+# CI/CD
+.github
