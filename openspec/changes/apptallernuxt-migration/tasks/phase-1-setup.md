@@ -81,16 +81,16 @@
 
 **Purpose**: Establish `/server/api/sbo9/` structure with stubs, auth middleware, and error handling.
 
-- [ ] 4.1 **Create `server/api/health.get.ts`**: Endpoint handler returns `{ status: 'ok', app: 'AppTallerNuxt', version: '1.0.0-phase-1', uptime: process.uptime(), timestamp: ISO8601 }` (10 min)
+- [x] 4.1 **Create `server/api/health.get.ts`**: Endpoint handler returns `{ status: 'ok', app: 'AppTallerNuxt', version: '1.0.0-phase-1', uptime: process.uptime(), timestamp: ISO8601 }` (10 min)
   - **Verify**: `curl http://localhost:3000/api/health` → 200 JSON
 
-- [ ] 4.2 **Create `server/api/ready.get.ts`**: Endpoint handler returns `{ ready: true, app: 'healthy', cache: 'disabled (Phase 3)', database: 'disabled (Phase 3)' }` or throw 503 on error (10 min)
+- [x] 4.2 **Create `server/api/ready.get.ts`**: Endpoint handler returns `{ ready: true, app: 'healthy', cache: 'disabled (Phase 3)', database: 'disabled (Phase 3)' }` or throw 503 on error (10 min)
   - **Verify**: `curl http://localhost:3000/api/ready` → 200 JSON
 
-- [ ] 4.3 **Create `server/api/sbo9/_middleware.ts`**: Auth stub checks for `auth_token` cookie; 401 if missing; logs requests (console Phase 1); cleanup logging on response finish (25 min)
+- [x] 4.3 **Create `server/api/sbo9/_middleware.ts`**: Auth stub checks for `auth_token` cookie; 401 if missing; logs requests (console Phase 1); cleanup logging on response finish (25 min)
   - **Verify**: `curl /api/sbo9/x` no cookie → 401; with cookie → 200/handler response
 
-- [ ] 4.4 **Create `server/api/sbo9/documents/[objType]/[docEntry].get.ts`**: Stub handler returns `{ message: 'Phase 1 SETUP stub', objType, docEntry, hint: 'Real impl in Phase 3' }` (10 min)
+- [x] 4.4 **Create `server/api/sbo9/documents/[objType]/[docEntry].get.ts`**: Stub handler returns `{ message: 'Phase 1 SETUP stub', objType, docEntry, hint: 'Real impl in Phase 3' }` (10 min)
   - **Verify**: `curl /api/sbo9/documents/1/12345 -H "Cookie: auth_token=test"` → 200 JSON
 
 ---
@@ -111,10 +111,10 @@
 
 **Purpose**: Configure ESLint, Prettier, and TypeScript type-checking.
 
-- [ ] 6.1 **Configure ESLint** (via Nuxt scaffold): Verify `.eslintrc.cjs` exists; includes `eslint:recommended`, `@typescript-eslint/recommended`, `plugin:vue/vue3-recommended`, `plugin:nuxt/recommended`, `prettier`; disable `vue/multi-word-component-names` (15 min)
+- [x] 6.1 **Configure ESLint** (via Nuxt scaffold): Verify `.eslintrc.cjs` exists; includes `eslint:recommended`, `@typescript-eslint/recommended`, `plugin:vue/vue3-recommended`, `plugin:nuxt/recommended`, `prettier`; disable `vue/multi-word-component-names` (15 min)
   - **Verify**: `npm run lint` runs on `.ts`/`.vue` files; exits 0 on clean code, non-0 on violations
 
-- [ ] 6.2 **Configure Prettier**: Verify `.prettierrc.json` exists; settings: `semi: true`, `singleQuote: true`, `tabWidth: 2`, `trailingComma: 'es5'`, `printWidth: 100`, `arrowParens: 'always'` (10 min)
+- [x] 6.2 **Configure Prettier**: Verify `.prettierrc.json` exists; settings: `semi: true`, `singleQuote: true`, `tabWidth: 2`, `trailingComma: 'es5'`, `printWidth: 100`, `arrowParens: 'always'` (10 min)
   - **Verify**: `npm run format` reformats consistently; `npm run format -- --check` for CI mode
 
 ---
@@ -123,7 +123,7 @@
 
 **Purpose**: Bootstrap page templates and Phase 1 deployment guide.
 
-- [ ] 7.1 **Create page stubs** (4 files, 50 lines total): `pages/index.vue`, `pages/ingreso.vue`, `pages/control.vue`, `pages/entrega.vue` — each a minimal Vue 3 template (Navbar stub, Title, Phase 1 banner) (20 min)
+- [x] 7.1 **Create page stubs** (4 files, 50 lines total): `pages/index.vue`, `pages/ingreso.vue`, `pages/control.vue`, `pages/entrega.vue` — each a minimal Vue 3 template (Navbar stub, Title, Phase 1 banner) (20 min)
   - **Verify**: `npm run dev` starts; pages load at `/`, `/ingreso`, `/control`, `/entrega` without 404
 
 - [ ] 7.2 **Create `PHASE_1_SETUP.md`**: Quick-start (Dev local + Docker), file structure overview, health check URLs, next phase pointer (15 min)
