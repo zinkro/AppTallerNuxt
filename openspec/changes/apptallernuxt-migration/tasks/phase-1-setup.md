@@ -126,10 +126,10 @@
 - [x] 7.1 **Create page stubs** (4 files, 50 lines total): `pages/index.vue`, `pages/ingreso.vue`, `pages/control.vue`, `pages/entrega.vue` — each a minimal Vue 3 template (Navbar stub, Title, Phase 1 banner) (20 min)
   - **Verify**: `npm run dev` starts; pages load at `/`, `/ingreso`, `/control`, `/entrega` without 404
 
-- [ ] 7.2 **Create `PHASE_1_SETUP.md`**: Quick-start (Dev local + Docker), file structure overview, health check URLs, next phase pointer (15 min)
+- [x] 7.2 **Create `PHASE_1_SETUP.md`**: Quick-start (Dev local + Docker), file structure overview, health check URLs, next phase pointer (15 min)
   - **Files**: `PHASE_1_SETUP.md` in repo root
 
-- [ ] 7.3 **Update main `README.md`**: Add reference to Phase 1, quick-start, and architecture diagram link (10 min)
+- [x] 7.3 **Update main `README.md`**: Add reference to Phase 1, quick-start, and architecture diagram link (10 min)
 
 ---
 
@@ -137,10 +137,10 @@
 
 **Purpose**: Establish test structure and verify endpoints.
 
-- [ ] 8.1 **Create test: `server/api/health.test.ts`**: Vitest test for `health.get.ts` handler — verify response shape, uptime field, timestamp ISO format (20 min)
+- [x] 8.1 **Create test: `server/api/health.test.ts`**: Vitest test for `health.get.ts` handler — verify response shape, uptime field, timestamp ISO format (20 min)
   - **Verify**: `npm run test server/api/health.test.ts` passes
 
-- [ ] 8.2 **Create test: `server/api/sbo9/_middleware.test.ts`**: Vitest test for auth middleware — verify 401 without cookie, 200 with cookie stub (20 min)
+- [x] 8.2 **Create test: `server/api/sbo9/_middleware.test.ts`**: Vitest test for auth middleware — verify 401 without cookie, 200 with cookie stub (20 min)
   - **Verify**: `npm run test server/api/sbo9/_middleware.test.ts` passes
 
 ---
@@ -149,7 +149,7 @@
 
 **Purpose**: Full stack smoke test.
 
-- [ ] 9.1 **Smoke test**: Verify `docker-compose up` → app responsive → `/api/health` → 200 JSON; `/api/sbo9/documents/1/100` no cookie → 401; with cookie → 200 stub (30 min)
+- [x] 9.1 **Smoke test**: Verify `docker-compose up` → app responsive → `/api/health` → 200 JSON; `/api/sbo9/documents/1/100` no cookie → 401; with cookie → 200 stub (30 min)
   - **Manual steps**: 
     1. `docker-compose up -d`
     2. `curl http://localhost/api/health` → should redirect to https or respond (depends on proxy setup)

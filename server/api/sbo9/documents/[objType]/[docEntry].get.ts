@@ -19,5 +19,5 @@ export function buildDocumentsStubResponse(objType: string, docEntry: string) {
 
 export default defineEventHandler(async (event) => {
   const { objType, docEntry } = getRouterParams(event)
-  return buildDocumentsStubResponse(objType, docEntry)
+  return buildDocumentsStubResponse(objType ?? '', docEntry ?? '')
 })
