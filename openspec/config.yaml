@@ -1,0 +1,60 @@
+schema: spec-driven
+project: AppTallerNuxt
+created: 2026-05-03
+mode: hybrid
+
+context: |
+  Tech stack: Nuxt 4.4 + Vue 3.5 + Vuetify 4 + TypeScript + Pinia
+  Backend: sbo9dataapi (PHP REST API v1/v2)
+  Architecture: Proxy middleware pattern (Nuxt `/api/sbo9/*` → sbo9dataapi)
+  Frontend workflows: Ingreso (intake) + Control Visual (inspection) + Entrega (delivery)
+  Forms: 40+ fields, signature pads, PDF export, mobile-first (360px+)
+  Deployment: Docker multi-stage (dev + prod profiles) + Nginx reverse proxy
+
+strict_tdd: true
+
+testing:
+  runner: vitest
+  command: npm run test
+  layers:
+    unit: ✅ vitest
+    integration: ✅ @nuxt/test-utils
+    e2e: ✅ playwright
+  coverage: ✅ vitest --coverage
+  linter: ✅ eslint
+  formatter: ✅ prettier
+  type_checker: ✅ tsc
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes (signature pad migration, API compatibility)
+    - Identify affected modules (auth, proxy, forms, PDF, workflows)
+  specs:
+    - Use Given/When/Then format for workflows (Ingreso, Control, Entrega)
+    - Document mobile breakpoints (360px, 512px, 768px, 1024px)
+  design:
+    - Include Docker multi-stage architecture (builder → runtime)
+    - Document proxy middleware authentication flow
+    - Nginx configuration for reverse proxy + SSL/TLS
+  tasks:
+    - Group by phase (SETUP, FORMS, PROXY, PDF, TESTING, DEPLOY)
+    - Mobile-first: test at 3 breakpoints minimum
+  apply:
+    - Follow Vue 3 + Nuxt 4 conventions
+    - Use Vuetify 4 components (no custom CSS when possible)
+    - Implement proxy endpoints before connecting frontend
+  verify:
+    - Run Lighthouse (mobile 85+, desktop 90+)
+    - E2E coverage: all 3 workflows (Ingreso, Control, Entrega)
+    - No OWASP vulnerabilities
+  archive:
+    - Document any deviations from plan
+    - Preserve rollback procedures
+
+references:
+  source_architecture: /home/zinkro/Coding/appTallerV2/Docu/funcionamiento-detallado.md
+  api_consumer_guide: /home/zinkro/Coding/sbo9dataapi/docs/API_CONSUMER_GUIDE.md
+  api_endpoints: /home/zinkro/Coding/sbo9dataapi/docs/ENDPOINT_REFERENCE.md
+  nuxt_docker_base: /home/zinkro/Coding/sbo9v2/BASE_CONOCIMIENTO_NUXT4_DOCKER.md
+  planning: ./docs/planning/PLAN_MIGRACION_APPTALLER_NUXT4.md
+  architecture: ./docs/planning/ARQUITECTURA.md
