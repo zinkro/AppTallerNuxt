@@ -1,15 +1,18 @@
-// POST /api/sbo9/entrega/submit
-// Form submission endpoint (stub for Phase 3 backend integration)
+// POST /api/sbo9/entrega/submit (multipart/form-data)
+// Full ENTREGA form submission: validate → B1 fetch → PDF → upload PDF → upload signature → email → cleanup
 
-export interface EntregaSubmitResponse {
-  success: boolean
-  entregaId?: string
-  error?: string
-}
+import { getServiceCall, uploadAttachment, notifyEmail } from '../../../utils/sbo9Client'
+import { deleteDraft } from '../../../utils/redisClient'
+import { generateEntregaReceipt } from '../../../utils/pdfGenerator'
+import { validateSignatureFile } from '../../../utils/helpers/signatureValidation'
+import { SBO9APIError } from '../../../utils/types/sbo9'
+import type { EntregaSubmitResponse } from '../../../utils/types/sbo9'
 
-export function buildSubmitResponse(): EntregaSubmitResponse {
+// ─── Legacy stub exports (backward compat for Phase 1 tests) ─────────────────
+
+export function buildSubmitResponse() {
   return {
-    success: true,
+    success: true as const,
     entregaId: `ENTR-${Date.now()}`,
   }
 }
@@ -20,17 +23,133 @@ export function validateSubmitBody(body: unknown): boolean {
   return typeof b.callID === 'string' && b.callID.length > 0
 }
 
-export default defineEventHandler(async (event) => {
-  try {
-    const body = await readBody(event)
-    console.log('[entrega/submit] Received submission:', JSON.stringify(body).slice(0, 200))
+const DRAFT_KEY_PREFIX = 'draft:ENTREGA'
+const DEFAULT_USER = 'default-user'
 
-    if (!validateSubmitBody(body)) {
-      return { success: false, error: 'Missing required fields' }
+// ─── Signature file shape ─────────────────────────────────────────────────────
+
+export interface SignatureFile {
+  mimetype?: string
+  size?: number
+  data?: Buffer
+}
+
+// ─── Submit body shape ────────────────────────────────────────────────────────
+
+export interface EntregaSubmitBody {
+  callId: string
+  deliveryNotes?: string
+  FirmaCliente?: SignatureFile
+  [key: string]: unknown
+}
+
+// ─── B1 error mapper ─────────────────────────────────────────────────────────
+
+function mapB1Error(err: unknown): never {
+  if (err instanceof SBO9APIError) {
+    if (err.code === 'NOT_FOUND') {
+      throw createError({ statusCode: 404, message: 'Service call not found' })
     }
-
-    return buildSubmitResponse()
-  } catch {
-    return { success: false, error: 'Submission failed' }
+    throw createError({ statusCode: 502, message: 'B1 service unavailable' })
   }
+  throw createError({ statusCode: 502, message: 'B1 service unavailable' })
+}
+
+// ─── Business logic (exported for unit testing) ───────────────────────────────
+
+export async function handleSubmitPost(body: EntregaSubmitBody): Promise<EntregaSubmitResponse> {
+  const { callId, deliveryNotes, FirmaCliente } = body
+
+  // STEP 1: Validate signature file (BLOCKING)
+  if (FirmaCliente) {
+    validateSignatureFile(FirmaCliente)
+  }
+
+  // STEP 2: Get ServiceCall from B1 (BLOCKING)
+  let serviceCall
+  try {
+    serviceCall = await getServiceCall(callId)
+  } catch (err) {
+    mapB1Error(err)
+  }
+
+  // STEP 3: Generate PDF (BLOCKING)
+  let pdfBuffer: Buffer
+  try {
+    pdfBuffer = await generateEntregaReceipt({ ...body, ...serviceCall, deliveryNotes })
+  } catch {
+    throw createError({ statusCode: 500, message: 'PDF generation failed' })
+  }
+
+  // STEP 4: Upload PDF to B1 (BLOCKING)
+  try {
+    await uploadAttachment(callId, pdfBuffer!, 'pdf')
+  } catch (err) {
+    mapB1Error(err)
+  }
+
+  // STEP 5: Upload signature to B1 (SOFT error)
+  let signatureWarning = false
+  if (FirmaCliente?.data) {
+    try {
+      await uploadAttachment(callId, FirmaCliente.data, 'signature')
+    } catch (err) {
+      console.error('[entrega/submit.post] Signature upload failed (non-blocking):', err)
+      signatureWarning = true
+    }
+  }
+
+  // STEP 6: Send email notification (NON-BLOCKING)
+  let emailWarning = false
+  try {
+    await notifyEmail(callId, { formType: 'ENTREGA' })
+  } catch (err) {
+    console.error('[entrega/submit.post] Email notification failed (non-blocking):', err)
+    emailWarning = true
+  }
+
+  // STEP 7: Delete Redis draft (fire-and-forget)
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  deleteDraft(draftKey).catch((err: unknown) => {
+    console.error('[entrega/submit.post] Draft cleanup failed (non-blocking):', err)
+  })
+
+  const response: EntregaSubmitResponse = { success: true, docId: callId }
+  if (signatureWarning) response.signatureWarning = true
+  if (emailWarning) response.emailWarning = true
+
+  return response
+}
+
+// ─── Event handler ─────────────────────────────────────────────────────────────
+
+export default defineEventHandler(async (event) => {
+  const parts = await readMultipartFormData(event)
+
+  if (!parts) {
+    throw createError({ statusCode: 400, message: 'Multipart body required' })
+  }
+
+  const fields: Record<string, string> = {}
+  let FirmaCliente: SignatureFile | undefined
+
+  for (const part of parts) {
+    const name = part.name ?? ''
+    if (name === 'FirmaCliente' && part.data) {
+      FirmaCliente = {
+        mimetype: part.type,
+        size: part.data.length,
+        data: Buffer.from(part.data),
+      }
+    } else if (part.data) {
+      fields[name] = part.data.toString('utf-8')
+    }
+  }
+
+  return handleSubmitPost({
+    callId: fields.callId ?? '',
+    deliveryNotes: fields.deliveryNotes ?? '',
+    FirmaCliente,
+    ...fields,
+  })
 })

@@ -71,3 +71,12 @@ export interface ControlSubmitResponse {
   photoWarning?: boolean
   emailWarning?: boolean
 }
+
+// ─── EntregaSubmitResponse — ENTREGA form submission response ─────────────────
+
+export interface EntregaSubmitResponse {
+  success: true
+  docId: string
+  signatureWarning?: boolean
+  emailWarning?: boolean
+}

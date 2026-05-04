@@ -1,5 +1,9 @@
 // POST /api/sbo9/entrega/draft
-// Auto-save draft endpoint (stub for Phase 3 persistence)
+// Saves ENTREGA form draft to Redis (graceful fallback if Redis unavailable)
+
+import { saveDraft } from '../../../utils/redisClient'
+
+// ─── Legacy stub exports (backward compat for Phase 1 tests) ─────────────────
 
 export interface EntregaDraftResponse {
   success: boolean
@@ -19,8 +23,54 @@ export function parseDraftBody(body: unknown): unknown {
   return body
 }
 
+const DRAFT_KEY_PREFIX = 'draft:ENTREGA'
+const DEFAULT_USER = 'default-user'
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+export function buildEntregaDraftId(callId: string): string {
+  return `${DRAFT_KEY_PREFIX}:${callId}`
+}
+
+// ─── Body shape ───────────────────────────────────────────────────────────────
+
+export interface EntregaDraftPostBody {
+  callId: string
+  formData: Record<string, unknown>
+}
+
+export interface EntregaDraftPostResponse {
+  draftId: string
+  timestamp: number
+}
+
+// ─── Business logic (exported for unit testing) ───────────────────────────────
+
+export async function handleDraftPost(body: EntregaDraftPostBody): Promise<EntregaDraftPostResponse> {
+  const { callId, formData } = body
+
+  if (!callId) {
+    throw createError({ statusCode: 400, message: 'Missing callId' })
+  }
+
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+
+  try {
+    await saveDraft(draftKey, { formData })
+  } catch (err) {
+    // Graceful degradation: Redis failure is silent
+    console.error('[entrega/draft.post] Redis save failed (non-blocking):', err)
+  }
+
+  return {
+    draftId: buildEntregaDraftId(callId),
+    timestamp: Date.now(),
+  }
+}
+
+// ─── Event handler ─────────────────────────────────────────────────────────────
+
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  console.log('[entrega/draft] Received draft:', JSON.stringify(body).slice(0, 200))
-  return buildDraftResponse()
+  const body = await readBody<EntregaDraftPostBody>(event)
+  return handleDraftPost(body)
 })
