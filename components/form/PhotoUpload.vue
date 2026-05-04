@@ -5,10 +5,10 @@
         type="file"
         accept="image/jpeg,image/png"
         @change="handleFileSelect"
-      />
+      >
     </div>
     <div v-else class="photo-upload__preview">
-      <img :src="preview" alt="Preview" />
+      <img :src="preview" alt="Preview" >
       <button class="photo-upload__remove" @click="handleRemove">Remove</button>
     </div>
     <div v-if="errorMsg" class="text-error">{{ errorMsg }}</div>

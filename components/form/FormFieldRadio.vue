@@ -7,7 +7,7 @@
         :value="opt.value"
         :checked="modelValue === opt.value"
         @change="$emit('update:modelValue', opt.value)"
-      />
+      >
       {{ opt.label }}
     </label>
     <div v-if="error" class="text-error">{{ error }}</div>

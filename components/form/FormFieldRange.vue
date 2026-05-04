@@ -7,7 +7,7 @@
       :max="max"
       :value="modelValue"
       @input="$emit('update:modelValue', Number(($event.target as HTMLInputElement).value))"
-    />
+    >
     <div v-if="error" class="text-error">{{ error }}</div>
   </div>
 </template>

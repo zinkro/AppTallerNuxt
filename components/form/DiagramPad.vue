@@ -9,7 +9,7 @@
       @touchstart.prevent="handleTouchStart"
       @touchmove.prevent="handleTouchMove"
       @touchend="canvas.endDraw"
-    ></canvas>
+    />
     <div class="diagram-pad__buttons">
       <button :disabled="!canvas.canUndo.value || undefined" @click="canvas.undo">Undo</button>
       <button @click="canvas.clear">Clear</button>

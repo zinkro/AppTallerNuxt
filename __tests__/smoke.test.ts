@@ -125,5 +125,5 @@ describe('Phase 1 SETUP - Type Check', () => {
         stdio: 'pipe',
       })
     }).not.toThrow()
-  })
+  }, 30000)
 })

@@ -7,7 +7,7 @@
       :placeholder="placeholder"
       :readonly="readonly || undefined"
       @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-    />
+    >
     <div v-if="error" class="text-error">{{ error }}</div>
     <div v-if="help" class="text-caption">{{ help }}</div>
   </div>

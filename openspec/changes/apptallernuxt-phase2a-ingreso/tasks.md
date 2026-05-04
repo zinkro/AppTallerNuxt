@@ -31,7 +31,7 @@
 - [x] 0.1 Install `pinia vee-validate zod @vueuse/core` via `npm install` — check `npm list` output for versions
 - [x] 0.2 Update `nuxt.config.ts`: add `@pinia/nuxt` and `@vee-validate/nuxt` to `modules[]` array
 - [x] 0.3 Update `vitest.config.ts`: add `environment: 'jsdom'`, import `@vue/test-utils`, include canvas mock setup (e.g. HTMLCanvasElement polyfill)
-- [ ] 0.4 Verify: run `npm run type-check` — 0 errors expected
+- [x] 0.4 Verify: run `npm run type-check` — 0 errors expected
 
 ---
 
@@ -45,37 +45,37 @@
 
 ## Phase 2: Canvas & Auto-Save Composables
 
-- [ ] 2.1 Create `composables/useDrawingCanvas.ts` — implement: canvas ref setup, event listeners (mousedown/mousemove/mouseup + touch events), `draw(e)` with smooth stroke history, `undo()` with stack, `clear()` preserving bg image, `exportPNG()` returning Blob, ResizeObserver for responsive sizing, `loadBgImage(url)` promise, `dispose()` cleanup — **14 unit tests** (draw accuracy, undo stack, export format, resize, touch)
-- [ ] 2.2 Create `composables/useAutoSave.ts` — implement: debounce 2s, POST to `/api/sbo9/ingreso/draft` on field change, error retry logic, track `lastSaved` timestamp — **8 unit tests** (debounce timing, API call count, error handling, localStorage fallback)
+- [x] 2.1 Create `composables/useDrawingCanvas.ts` — implement: canvas ref setup, event listeners (mousedown/mousemove/mouseup + touch events), `draw(e)` with smooth stroke history, `undo()` with stack, `clear()` preserving bg image, `exportPNG()` returning Blob, ResizeObserver for responsive sizing, `loadBgImage(url)` promise, `dispose()` cleanup — **14 unit tests** (draw accuracy, undo stack, export format, resize, touch)
+- [x] 2.2 Create `composables/useAutoSave.ts` — implement: debounce 2s, POST to `/api/sbo9/ingreso/draft` on field change, error retry logic, track `lastSaved` timestamp — **8 unit tests** (debounce timing, API call count, error handling, localStorage fallback)
 
 ---
 
 ## Phase 3: Form Components (UI Layer)
 
-- [ ] 3.1 Create `components/form/FormFieldText.vue` — props (label, placeholder, type, v-model, validation rule, readonly), render Vuetify `v-text-field` with error display, integrate `useField()` — **6 unit tests** (render, v-model binding, validation feedback, readonly)
-- [ ] 3.2 Create `components/form/FormFieldCheckbox.vue` — props (label, description, v-model), render Vuetify `v-checkbox`, error display — **4 unit tests**
-- [ ] 3.3 Create `components/form/FormFieldRadio.vue` — props (label, options array with { label, value }, v-model), render radio group, error display, validation — **5 unit tests**
-- [ ] 3.4 Create `components/form/FormFieldRange.vue` — props (label, min, max, v-model), render Vuetify `v-slider` (0–10), show current value, validation — **4 unit tests**
-- [ ] 3.5 Create `components/form/DiagramPad.vue` — canvas element ref, integrate `useDrawingCanvas()`, load bg image (carrocería/parabrisas URL), buttons (Draw, Undo, Clear, Save), export to Blob on Save, emit to store, ResizeObserver integration — **10 unit tests** (draw flow, undo, clear, export, image load, resize, touch events)
-- [ ] 3.6 Create `components/form/FirmaPad.vue` — similar to DiagramPad but no background image, buttons (Draw, Clear, Save), validate signature required before export — **7 unit tests** (draw, clear, export validation)
-- [ ] 3.7 Create `components/form/PhotoUpload.vue` — file input, file picker button, validate file type (JPG/PNG) and size (<5MB), show preview thumbnail, remove button, v-model File object — **8 unit tests** (file validation, preview render, remove, error handling)
-- [ ] 3.8 Create `components/form/FormContainer.vue` — Vuetify `v-stepper` 5 steps, step validation gating (error badges on steps with errors), Next/Previous navigation with `validateStep()` on proceed, Submit button (enabled if all steps valid), emit submit event to parent — **8 unit tests** (navigation flow, validation gating, submit enable/disable)
+- [x] 3.1 Create `components/form/FormFieldText.vue` — props (label, placeholder, type, v-model, validation rule, readonly), render Vuetify `v-text-field` with error display, integrate `useField()` — **6 unit tests** (render, v-model binding, validation feedback, readonly)
+- [x] 3.2 Create `components/form/FormFieldCheckbox.vue` — props (label, description, v-model), render Vuetify `v-checkbox`, error display — **4 unit tests**
+- [x] 3.3 Create `components/form/FormFieldRadio.vue` — props (label, options array with { label, value }, v-model), render radio group, error display, validation — **5 unit tests**
+- [x] 3.4 Create `components/form/FormFieldRange.vue` — props (label, min, max, v-model), render Vuetify `v-slider` (0–10), show current value, validation — **4 unit tests**
+- [x] 3.5 Create `components/form/DiagramPad.vue` — canvas element ref, integrate `useDrawingCanvas()`, load bg image (carrocería/parabrisas URL), buttons (Draw, Undo, Clear, Save), export to Blob on Save, emit to store, ResizeObserver integration — **10 unit tests** (draw flow, undo, clear, export, image load, resize, touch events)
+- [x] 3.6 Create `components/form/FirmaPad.vue` — similar to DiagramPad but no background image, buttons (Draw, Clear, Save), validate signature required before export — **7 unit tests** (draw, clear, export validation)
+- [x] 3.7 Create `components/form/PhotoUpload.vue` — file input, file picker button, validate file type (JPG/PNG) and size (<5MB), show preview thumbnail, remove button, v-model File object — **8 unit tests** (file validation, preview render, remove, error handling)
+- [x] 3.8 Create `components/form/FormContainer.vue` — Vuetify `v-stepper` 5 steps, step validation gating (error badges on steps with errors), Next/Previous navigation with `validateStep()` on proceed, Submit button (enabled if all steps valid), emit submit event to parent — **8 unit tests** (navigation flow, validation gating, submit enable/disable)
 
 ---
 
 ## Phase 4: Page & Endpoints
 
-- [ ] 4.1 Create `pages/ingreso.vue` (replace stub) — on mount: load draft from `/api/sbo9/ingreso/draft` or localStorage, inject into store, render FormContainer, wire auto-save on field change, on submit call `/api/sbo9/ingreso/submit` and redirect to `/control` on success — **5 integration tests** (mount, draft load, submit flow, redirect, error handling)
-- [ ] 4.2 Create `server/api/sbo9/ingreso/draft.post.ts` — accept FormData with form fields, return `{ draftId: 'phase2a-stub', timestamp: new Date().toISOString() }`, handle errors gracefully (return 400 with error message) — **4 unit tests** (valid payload, invalid payload, error simulation)
-- [ ] 4.3 Create `server/api/sbo9/ingreso/submit.post.ts` — accept FormData with all form fields, return `{ success: true, docId: 'stub-doc-' + Date.now() }` on valid, return `{ error: string }` on invalid, simulate validation feedback — **4 unit tests** (valid, invalid, server error)
+- [x] 4.1 Create `pages/ingreso.vue` (replace stub) — on mount: load draft from `/api/sbo9/ingreso/draft` or localStorage, inject into store, render FormContainer, wire auto-save on field change, on submit call `/api/sbo9/ingreso/submit` and redirect to `/control` on success — **5 integration tests** (mount, draft load, submit flow, redirect, error handling)
+- [x] 4.2 Create `server/api/sbo9/ingreso/draft.post.ts` — accept FormData with form fields, return `{ draftId: 'phase2a-stub', timestamp: new Date().toISOString() }`, handle errors gracefully (return 400 with error message) — **4 unit tests** (valid payload, invalid payload, error simulation)
+- [x] 4.3 Create `server/api/sbo9/ingreso/submit.post.ts` — accept FormData with all form fields, return `{ success: true, docId: 'stub-doc-' + Date.now() }` on valid, return `{ error: string }` on invalid, simulate validation feedback — **4 unit tests** (valid, invalid, server error)
 
 ---
 
 ## Phase 5: Testing, Documentation & Verification
 
-- [ ] 5.1 Write integration tests in `__tests__/form/ingreso-full-flow.spec.ts` — mount `pages/ingreso.vue`, test: all 5 steps navigation, form submission complete flow, draft persistence, error handling — **8 integration tests**
-- [ ] 5.2 Create `INGRESO_FORM.md` documentation — sections: component hierarchy, form structure (39 fields × 5 steps), how to add new field, DiagramPad/FirmaPad usage, auto-save behavior, known limitations, future improvements (Phase 2B/2C TODOs)
-- [ ] 5.3 Run full test suite: `npm run test`, verify 113+ tests passing, check coverage report (`npm run coverage`) >85% target
+- [x] 5.1 Write integration tests in `__tests__/form/ingreso-full-flow.spec.ts` — mount `pages/ingreso.vue`, test: all 5 steps navigation, form submission complete flow, draft persistence, error handling — **8 integration tests**
+- [x] 5.2 Create `INGRESO_FORM.md` documentation — sections: component hierarchy, form structure (39 fields × 5 steps), how to add new field, DiagramPad/FirmaPad usage, auto-save behavior, known limitations, future improvements (Phase 2B/2C TODOs)
+- [x] 5.3 Run full test suite: `npm run test`, verify 113+ tests passing, check coverage report (`npm run coverage`) >85% target
 
 ---
 

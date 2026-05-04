@@ -6,7 +6,7 @@
         :checked="modelValue"
         :disabled="readonly || undefined"
         @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
-      />
+      >
       {{ label }}
     </label>
     <div v-if="error" class="text-error">{{ error }}</div>

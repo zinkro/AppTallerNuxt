@@ -19,7 +19,7 @@
       :key="idx"
       :data-testid="`step-content-${idx}`"
     >
-      <slot :name="`step-${idx}`"></slot>
+      <slot :name="`step-${idx}`"/>
     </div>
 
     <!-- Navigation buttons -->
