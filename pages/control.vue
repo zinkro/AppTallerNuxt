@@ -146,8 +146,10 @@ onMounted(async () => {
 })
 
 // ─── Step validation ──────────────────────────────────────────────────────────
-function canProceedToStep(_step: number): boolean {
-  return true
+function canProceedToStep(step: number): boolean {
+  if (step < 0 || step > 1) return false
+  const result = store.validateStep(step)
+  return result.isValid
 }
 
 // ─── Submit ───────────────────────────────────────────────────────────────────

@@ -158,6 +158,82 @@ describe('Control Workflow — 3. Step navigation', () => {
   })
 })
 
+// ─── 3.5. Validation & Readonly Enforcement ────────────────────────────────────
+
+describe('Control Workflow — 3.5. Validation & Readonly', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockLocalStorage()
+  })
+
+  it('3.5.1 Step 2 validation requires all QA checks (inputControl01-10)', async () => {
+    const pinia = createPinia()
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    
+    // Leave all checks empty
+    store.formData.inputControl01 = null as unknown as string
+    store.formData.inputControl10 = null as unknown as string
+    
+    const isValid = store.validateStep(1)
+    expect(isValid).toBe(false)
+    expect(Object.keys(store.errors).length).toBeGreaterThan(0)
+  })
+
+  it('3.5.2 Step 2 validation requires at least some checks filled', async () => {
+    const pinia = createPinia()
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    
+    // Fill some checks but leave critical ones empty
+    store.formData.inputControl01 = 'check'
+    store.formData.inputControl02 = null as unknown as string
+    
+    const isValid = store.validateStep(1)
+    expect(isValid).toBe(false)
+  })
+
+  it('3.5.3 Step 1 validation requires all readonly fields populated (pre-loaded from SAP)', async () => {
+    const pinia = createPinia()
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    
+    // Step 1 starts with empty fields (should fail)
+    store.formData.callID = ''
+    store.formData.custmrName = ''
+    
+    const isValid = store.validateStep(0)
+    expect(isValid).toBe(false)
+    
+    // Populate step 1 fields (as they would be from SAP)
+    store.formData.callID = 'CALL-123'
+    store.formData.custmrName = 'Cliente A'
+    store.formData.Vehiculo = 'Toyota'
+    store.formData.U_PATENTE = 'ABC-123'
+    store.formData.TipoServicio = 'Reparacion'
+    store.formData.U_TIPOVIDRIO = 'Parabrisas'
+    store.formData.Aseguradora = 'Seguros SA'
+    
+    const isValidAfter = store.validateStep(0)
+    expect(isValidAfter).toBe(true)
+  })
+
+  it('3.5.4 FormContainer receives canProceedToStep callback', async () => {
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    
+    // FormContainer should receive the :can-proceed prop
+    const formContainer = wrapper.findComponent({ name: 'FormContainer' })
+    expect(formContainer.exists()).toBe(true)
+    
+    // Verify the prop is passed (it's a function, so should be truthy)
+    const canProceeed = formContainer.props('canProceed')
+    expect(typeof canProceeed).toBe('function')
+  })
+})
+
 // ─── 4. Submit Workflow ────────────────────────────────────────────────────────
 
 describe('Control Workflow — 4. Submit', () => {
