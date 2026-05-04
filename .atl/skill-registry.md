@@ -1,7 +1,7 @@
 # Skill Registry - AppTallerNuxt
 
 **Project**: AppTallerNuxt  
-**Updated**: 2026-05-03  
+**Updated**: 2026-05-04  
 **Mode**: Hybrid (engram + openspec)
 
 ## Available Skills
@@ -35,6 +35,11 @@
 | Skill | Trigger | Purpose |
 |-------|---------|---------|
 | `judgment-day` | Adversarial review | Use for: high-risk changes, architectural decisions |
+
+### Documentation Skills
+| Skill | Trigger | Purpose |
+|-------|---------|---------|
+| `markdown-tables` | Creating/formatting Markdown tables | Use for: documentation, README, executive summaries |
 
 ## Compact Rules (Auto-injected into sub-agents)
 
@@ -92,6 +97,16 @@
 - Branches: feature/{name}, fix/{issue}, release/{version}
 - PRs: squash-and-merge to main (keep history clean)
 - No force-push to main (ever)
+```
+
+### Markdown Table Formatting
+```
+- Separators: N columns + 1 pipes (e.g., 3 cols = 4 pipes: |---|---|---|---|)
+- Width: max 52 characters per column (truncate/abbreviate if needed)
+- Alignment: auto-adjust separator width to match header content
+- Multiline: do NOT use <br> or newlines; reformat or split into separate columns
+- Visual: ensure all rows have same column count; validate pipe alignment
+- Best practices: use emojis for status, abbreviate long names, right-align numbers
 ```
 
 ## Compact Rules End

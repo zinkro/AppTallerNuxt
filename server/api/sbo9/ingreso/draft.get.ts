@@ -3,6 +3,7 @@
 
 import { getServiceCall } from '../../../utils/sbo9Client'
 import { loadDraft } from '../../../utils/redisClient'
+import { extractUserId } from '../../../utils/helpers/userContext'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { ServiceCall } from '../../../utils/types/sbo9'
 
@@ -31,14 +32,14 @@ export function mapServiceCallToFormData(sc: ServiceCall): Record<string, unknow
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
-export async function handleDraftGet(callId: string): Promise<Record<string, unknown>> {
+export async function handleDraftGet(callId: string, userId: string = 'default-user'): Promise<Record<string, unknown>> {
   // Validate callId
   if (!callId) {
     throw createError({ statusCode: 400, message: 'Missing callId' })
   }
 
   // Try Redis draft first
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
   const draft = await loadDraft(draftKey)
 
   if (draft && typeof draft === 'object') {
@@ -67,6 +68,7 @@ export async function handleDraftGet(callId: string): Promise<Record<string, unk
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const callId = String(query.callId ?? '')
+  const userId = extractUserId(query, undefined, getHeader(event, 'x-user-id') ?? undefined)
 
-  return handleDraftGet(callId)
+  return handleDraftGet(callId, userId)
 })

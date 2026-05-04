@@ -2,6 +2,7 @@
 // Saves CONTROL form draft to Redis (graceful fallback if Redis unavailable)
 
 import { saveDraft } from '../../../utils/redisClient'
+import { extractUserId } from '../../../utils/helpers/userContext'
 
 const DRAFT_KEY_PREFIX = 'draft:CONTROL'
 const DEFAULT_USER = 'default-user'
@@ -25,14 +26,14 @@ export interface DraftPostResponse {
   timestamp: number
 }
 
-export async function handleDraftPost(body: DraftPostBody): Promise<DraftPostResponse> {
+export async function handleDraftPost(body: DraftPostBody, userId: string = 'default-user'): Promise<DraftPostResponse> {
   const { callId, step, formData } = body
 
   if (!callId) {
     throw createError({ statusCode: 400, message: 'Missing callId' })
   }
 
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
 
   try {
     await saveDraft(draftKey, { step, formData })
@@ -51,5 +52,7 @@ export async function handleDraftPost(body: DraftPostBody): Promise<DraftPostRes
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<DraftPostBody>(event)
-  return handleDraftPost(body)
+  const query = getQuery(event)
+  const userId = extractUserId(query, body as unknown as Record<string, unknown>, getHeader(event, 'x-user-id') ?? undefined)
+  return handleDraftPost(body, userId)
 })

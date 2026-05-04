@@ -5,8 +5,11 @@ import { getServiceCall, uploadAttachment, notifyEmail } from '../../../utils/sb
 import { deleteDraft } from '../../../utils/redisClient'
 import { generateControlReport } from '../../../utils/pdfGenerator'
 import { validatePhotoFile } from '../../../utils/helpers/photoValidation'
+import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
+import { extractUserId } from '../../../utils/helpers/userContext'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { ControlSubmitResponse } from '../../../utils/types/sbo9'
+import type { RedisLike } from '../../../utils/formSequencer'
 
 const DRAFT_KEY_PREFIX = 'draft:CONTROL'
 const DEFAULT_USER = 'default-user'
@@ -51,8 +54,20 @@ function mapB1Error(err: unknown): never {
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
-export async function handleSubmitPost(body: ControlSubmitBody): Promise<ControlSubmitResponse & { photoUploaded?: boolean }> {
+export async function handleSubmitPost(
+  body: ControlSubmitBody,
+  userId: string = 'default-user',
+  redis: RedisLike | null = null,
+): Promise<ControlSubmitResponse & { photoUploaded?: boolean }> {
   const { callId, foto } = body
+
+  // STEP 0: Check sequencing
+  if (redis) {
+    const seq = await canSubmitForm('CONTROL', callId, userId, redis)
+    if (!seq.allowed) {
+      throw createError({ statusCode: 422, message: `Required form ${seq.blockingForm} not submitted yet` })
+    }
+  }
 
   // STEP 1: Validate photo file (BLOCKING)
   if (foto) {
@@ -103,10 +118,17 @@ export async function handleSubmitPost(body: ControlSubmitBody): Promise<Control
   }
 
   // STEP 7: Delete Redis draft (fire-and-forget)
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
   deleteDraft(draftKey).catch((err: unknown) => {
     console.error('[control/submit.post] Draft cleanup failed (non-blocking):', err)
   })
+
+  // STEP 8: Mark form as submitted (fire-and-forget)
+  if (redis) {
+    markFormSubmitted('CONTROL', callId, userId, redis).catch((err: unknown) => {
+      console.error('[control/submit.post] markFormSubmitted failed (non-blocking):', err)
+    })
+  }
 
   const response: ControlSubmitResponse & { photoUploaded?: boolean } = {
     success: true,
@@ -144,6 +166,9 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const query = getQuery(event)
+  const userId = extractUserId(query, fields, getHeader(event, 'x-user-id') ?? undefined)
+
   return handleSubmitPost({
     callId: fields.callId ?? '',
     inputControl01: fields.inputControl01 ?? '',
@@ -158,5 +183,5 @@ export default defineEventHandler(async (event) => {
     inputControl10: fields.inputControl10 ?? '',
     foto,
     ...fields,
-  })
+  }, userId)
 })

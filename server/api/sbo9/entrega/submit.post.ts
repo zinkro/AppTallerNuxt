@@ -5,8 +5,11 @@ import { getServiceCall, uploadAttachment, notifyEmail } from '../../../utils/sb
 import { deleteDraft } from '../../../utils/redisClient'
 import { generateEntregaReceipt } from '../../../utils/pdfGenerator'
 import { validateSignatureFile } from '../../../utils/helpers/signatureValidation'
+import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
+import { extractUserId } from '../../../utils/helpers/userContext'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { EntregaSubmitResponse } from '../../../utils/types/sbo9'
+import type { RedisLike } from '../../../utils/formSequencer'
 
 // ─── Legacy stub exports (backward compat for Phase 1 tests) ─────────────────
 
@@ -57,8 +60,20 @@ function mapB1Error(err: unknown): never {
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
-export async function handleSubmitPost(body: EntregaSubmitBody): Promise<EntregaSubmitResponse> {
+export async function handleSubmitPost(
+  body: EntregaSubmitBody,
+  userId: string = 'default-user',
+  redis: RedisLike | null = null,
+): Promise<EntregaSubmitResponse> {
   const { callId, deliveryNotes, FirmaCliente } = body
+
+  // STEP 0: Check sequencing
+  if (redis) {
+    const seq = await canSubmitForm('ENTREGA', callId, userId, redis)
+    if (!seq.allowed) {
+      throw createError({ statusCode: 422, message: `Required form ${seq.blockingForm} not submitted yet` })
+    }
+  }
 
   // STEP 1: Validate signature file (BLOCKING)
   if (FirmaCliente) {
@@ -109,10 +124,17 @@ export async function handleSubmitPost(body: EntregaSubmitBody): Promise<Entrega
   }
 
   // STEP 7: Delete Redis draft (fire-and-forget)
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
   deleteDraft(draftKey).catch((err: unknown) => {
     console.error('[entrega/submit.post] Draft cleanup failed (non-blocking):', err)
   })
+
+  // STEP 8: Mark form as submitted (fire-and-forget)
+  if (redis) {
+    markFormSubmitted('ENTREGA', callId, userId, redis).catch((err: unknown) => {
+      console.error('[entrega/submit.post] markFormSubmitted failed (non-blocking):', err)
+    })
+  }
 
   const response: EntregaSubmitResponse = { success: true, docId: callId }
   if (signatureWarning) response.signatureWarning = true
@@ -146,10 +168,13 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const query = getQuery(event)
+  const userId = extractUserId(query, fields, getHeader(event, 'x-user-id') ?? undefined)
+
   return handleSubmitPost({
     callId: fields.callId ?? '',
     deliveryNotes: fields.deliveryNotes ?? '',
     FirmaCliente,
     ...fields,
-  })
+  }, userId)
 })

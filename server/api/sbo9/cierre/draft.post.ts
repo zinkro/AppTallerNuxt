@@ -2,6 +2,7 @@
 // Saves CIERRE form draft to Redis (graceful fallback if Redis unavailable)
 
 import { saveDraft } from '../../../utils/redisClient'
+import { extractUserId } from '../../../utils/helpers/userContext'
 
 // ─── Legacy stub exports (backward compat for Phase 2 tests) ─────────────────
 
@@ -46,14 +47,14 @@ export interface CierreDraftPostResponse {
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
-export async function handleDraftPost(body: CierreDraftPostBody): Promise<CierreDraftPostResponse> {
+export async function handleDraftPost(body: CierreDraftPostBody, userId: string = 'default-user'): Promise<CierreDraftPostResponse> {
   const { callId, formData } = body
 
   if (!callId) {
     throw createError({ statusCode: 400, message: 'Missing callId' })
   }
 
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
 
   try {
     await saveDraft(draftKey, { formData })
@@ -72,5 +73,7 @@ export async function handleDraftPost(body: CierreDraftPostBody): Promise<Cierre
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<CierreDraftPostBody>(event)
-  return handleDraftPost(body)
+  const query = getQuery(event)
+  const userId = extractUserId(query, body as unknown as Record<string, unknown>, getHeader(event, 'x-user-id') ?? undefined)
+  return handleDraftPost(body, userId)
 })

@@ -5,8 +5,11 @@ import { getServiceCall, uploadAttachment, notifyEmail } from '../../../utils/sb
 import { deleteDraft } from '../../../utils/redisClient'
 import { generateCierreReport } from '../../../utils/pdfGenerator'
 import { validateCierreNotes } from '../../../utils/helpers/cierreValidation'
+import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
+import { extractUserId } from '../../../utils/helpers/userContext'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { CierreSubmitResponse } from '../../../utils/types/sbo9'
+import type { RedisLike } from '../../../utils/formSequencer'
 
 // ─── Legacy stub exports (backward compat for Phase 2 tests) ─────────────────
 
@@ -19,7 +22,7 @@ export function buildSubmitResponse() {
 
 export function validateSubmitBody(body: unknown): boolean {
   if (!body || typeof body !== 'object') return false
-  const b = body as Record<string, unknown>
+  const b = body as unknown as Record<string, unknown>
   return typeof b.callID === 'string' && b.callID.length > 0 && b.confirmacionCierre === true
 }
 
@@ -47,8 +50,20 @@ function mapB1Error(err: unknown): never {
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
-export async function handleSubmitPost(body: CierreSubmitBody): Promise<CierreSubmitResponse> {
+export async function handleSubmitPost(
+  body: CierreSubmitBody,
+  userId: string = 'default-user',
+  redis: RedisLike | null = null,
+): Promise<CierreSubmitResponse> {
   const { callId, notasCierre } = body
+
+  // STEP 0: Check sequencing
+  if (redis) {
+    const seq = await canSubmitForm('CIERRE', callId, userId, redis)
+    if (!seq.allowed) {
+      throw createError({ statusCode: 422, message: `Required form ${seq.blockingForm} not submitted yet` })
+    }
+  }
 
   // STEP 1: Validate notes (BLOCKING)
   validateCierreNotes(notasCierre)
@@ -86,10 +101,17 @@ export async function handleSubmitPost(body: CierreSubmitBody): Promise<CierreSu
   }
 
   // STEP 6: Delete Redis draft (fire-and-forget)
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
   deleteDraft(draftKey).catch((err: unknown) => {
     console.error('[cierre/submit.post] Draft cleanup failed (non-blocking):', err)
   })
+
+  // STEP 7: Mark form as submitted (fire-and-forget)
+  if (redis) {
+    markFormSubmitted('CIERRE', callId, userId, redis).catch((err: unknown) => {
+      console.error('[cierre/submit.post] markFormSubmitted failed (non-blocking):', err)
+    })
+  }
 
   const response: CierreSubmitResponse = { success: true, docId: callId }
   if (emailWarning) response.emailWarning = true
@@ -101,5 +123,7 @@ export async function handleSubmitPost(body: CierreSubmitBody): Promise<CierreSu
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<CierreSubmitBody>(event)
-  return handleSubmitPost(body)
+  const query = getQuery(event)
+  const userId = extractUserId(query, body as unknown as Record<string, unknown>, getHeader(event, 'x-user-id') ?? undefined)
+  return handleSubmitPost(body, userId)
 })

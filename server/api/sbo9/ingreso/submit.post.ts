@@ -4,7 +4,10 @@
 import { getServiceCall, uploadAttachment, notifyEmail } from '../../../utils/sbo9Client'
 import { deleteDraft } from '../../../utils/redisClient'
 import { generateIngresoReceipt } from '../../../utils/pdfGenerator'
+import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
+import { extractUserId } from '../../../utils/helpers/userContext'
 import { SBO9APIError } from '../../../utils/types/sbo9'
+import type { RedisLike } from '../../../utils/formSequencer'
 
 const DRAFT_KEY_PREFIX = 'draft:INGRESO'
 const DEFAULT_USER = 'default-user'
@@ -51,10 +54,22 @@ function mapB1Error(err: unknown): never {
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
-export async function handleSubmitPost(body: SubmitPostBody): Promise<SubmitPostResponse> {
+export async function handleSubmitPost(
+  body: SubmitPostBody,
+  userId: string = 'default-user',
+  redis: RedisLike | null = null,
+): Promise<SubmitPostResponse> {
   validateSubmitBody(body)
 
   const { callId, aceptacionEmail, aceptacionNombre } = body
+
+  // STEP 0: Check sequencing (INGRESO is always allowed, but still mark after)
+  if (redis) {
+    const seq = await canSubmitForm('INGRESO', callId, userId, redis)
+    if (!seq.allowed) {
+      throw createError({ statusCode: 422, message: `Required form ${seq.blockingForm} not submitted yet` })
+    }
+  }
 
   // STEP 1: Get ServiceCall from B1 (BLOCKING)
   let serviceCall
@@ -93,10 +108,17 @@ export async function handleSubmitPost(body: SubmitPostBody): Promise<SubmitPost
   }
 
   // STEP 5: Delete Redis draft (NON-BLOCKING fire-and-forget)
-  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${userId}`
   deleteDraft(draftKey).catch((err: unknown) => {
     console.error('[submit.post] Draft cleanup failed (non-blocking):', err)
   })
+
+  // STEP 6: Mark form as submitted (NON-BLOCKING fire-and-forget)
+  if (redis) {
+    markFormSubmitted('INGRESO', callId, userId, redis).catch((err: unknown) => {
+      console.error('[submit.post] markFormSubmitted failed (non-blocking):', err)
+    })
+  }
 
   const response: SubmitPostResponse = { success: true, docId: callId }
   if (emailWarning) response.emailWarning = true
@@ -108,5 +130,7 @@ export async function handleSubmitPost(body: SubmitPostBody): Promise<SubmitPost
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<SubmitPostBody>(event)
-  return handleSubmitPost(body)
+  const query = getQuery(event)
+  const userId = extractUserId(query, body, getHeader(event, 'x-user-id') ?? undefined)
+  return handleSubmitPost(body, userId)
 })

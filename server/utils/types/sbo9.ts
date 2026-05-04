@@ -88,3 +88,22 @@ export interface CierreSubmitResponse {
   docId: string
   emailWarning?: boolean
 }
+
+// ─── Phase 3.E — Cross-form integration types ────────────────────────────────
+
+export type FormType = 'INGRESO' | 'CONTROL' | 'ENTREGA' | 'CIERRE'
+
+export type FormState = 'draft' | 'submitted' | 'pending'
+
+export interface FormStatus {
+  state: FormState
+  lastModified?: string
+}
+
+export interface DashboardEntry {
+  callId: string
+  INGRESO?: FormStatus
+  CONTROL?: FormStatus
+  ENTREGA?: FormStatus
+  CIERRE?: FormStatus
+}
