@@ -51,11 +51,13 @@ rules:
     - Document any deviations from plan
     - Preserve rollback procedures
 
-phase_1_status: complete
+phase_1_status: archived
+archived_date: 2026-05-03
+archive_location: openspec/changes/archive/2026-05-03-apptallernuxt-migration/
 completed_date: 2026-05-03
-tests_passing: 103
-pr_count: 3
-artifacts_location: openspec/changes/apptallernuxt-migration/
+tests_passing: 113
+pr_count: 4
+artifacts_location: openspec/specs/phase-1-setup/
 
 references:
   source_architecture: /home/zinkro/Coding/appTallerV2/Docu/funcionamiento-detallado.md
