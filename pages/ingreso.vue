@@ -1,12 +1,223 @@
 <template>
-  <div>
-    <h1>Ingreso a Taller</h1>
-    <p>Phase 2: Form implementation</p>
+  <div class="ingreso-page">
+    <h1>Ingreso de Vehículos</h1>
+
+    <FormContainer
+      :steps="steps"
+      :can-proceed="canProceedToStep"
+      :is-submitting="isSubmitting"
+      @submit="handleSubmit"
+    >
+      <!-- Step 1: Identificación -->
+      <template #step-0>
+        <div class="form-step">
+          <FormFieldText
+            v-for="field in step1Fields"
+            :key="field.name"
+            :label="field.label"
+            :model-value="String(formStore.form[field.name as keyof typeof formStore.form] ?? '')"
+            :readonly="field.readonly"
+            :help="field.help"
+            @update:model-value="formStore.setField(field.name, $event)"
+          />
+        </div>
+      </template>
+
+      <!-- Step 2: Tablero -->
+      <template #step-1>
+        <div class="form-step">
+          <FormFieldRange
+            label="Condición"
+            :model-value="formStore.form.tableroCondicion"
+            :min="0"
+            :max="10"
+            @update:model-value="formStore.setField('tableroCondicion', $event)"
+          />
+          <FormFieldRange
+            label="Limpieza"
+            :model-value="formStore.form.tableroLimpieza"
+            :min="0"
+            :max="10"
+            @update:model-value="formStore.setField('tableroLimpieza', $event)"
+          />
+          <FormFieldRange
+            label="Daños"
+            :model-value="formStore.form.tablerodanos"
+            :min="0"
+            :max="10"
+            @update:model-value="formStore.setField('tablerodanos', $event)"
+          />
+          <PhotoUpload
+            label="Foto Tablero"
+            @change="formStore.setField('tableroFoto', $event)"
+          />
+          <DiagramPad label="Diagrama Tablero" />
+        </div>
+      </template>
+
+      <!-- Step 3: Accesorios -->
+      <template #step-2>
+        <div class="form-step">
+          <FormFieldRadio
+            v-for="field in accesorioFields"
+            :key="field.name"
+            :label="field.label"
+            :model-value="String(formStore.form.accesorios[field.name.replace('accesorios.', '')] ?? '')"
+            :options="field.options ?? []"
+            @update:model-value="formStore.setField(field.name, $event)"
+          />
+        </div>
+      </template>
+
+      <!-- Step 4: Inspección Exterior -->
+      <template #step-3>
+        <div class="form-step">
+          <DiagramPad
+            label="Diagrama Carrocería"
+            bg-image="carroceria"
+          />
+          <DiagramPad
+            label="Diagrama Parabrisas"
+            bg-image="parabrisas"
+          />
+          <PhotoUpload
+            v-for="n in 3"
+            :key="n"
+            :label="`Foto Inspección ${n}`"
+          />
+        </div>
+      </template>
+
+      <!-- Step 5: Aceptación -->
+      <template #step-4>
+        <div class="form-step">
+          <FormFieldText
+            label="Email"
+            type="email"
+            :model-value="formStore.form.aceptacionEmail"
+            @update:model-value="formStore.setField('aceptacionEmail', $event)"
+          />
+          <FormFieldText
+            label="Nombre"
+            :model-value="formStore.form.aceptacionNombre"
+            @update:model-value="formStore.setField('aceptacionNombre', $event)"
+          />
+          <FirmaPad
+            label="Firma"
+          />
+        </div>
+      </template>
+    </FormContainer>
+
+    <!-- Auto-save status -->
+    <div
+      v-if="autoSaveStatus"
+      class="auto-save-status"
+    >
+      {{ autoSaveStatus }}
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { onMounted, ref, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useIngresoFormStore } from '@/stores/ingresoFormStore'
+import { useAutoSave } from '@/composables/useAutoSave'
+import { fieldDefinitions } from '@/utils/ingresoFieldDefinitions'
+import FormContainer from '@/components/form/FormContainer.vue'
+import FormFieldText from '@/components/form/FormFieldText.vue'
+import FormFieldRange from '@/components/form/FormFieldRange.vue'
+import FormFieldRadio from '@/components/form/FormFieldRadio.vue'
+import PhotoUpload from '@/components/form/PhotoUpload.vue'
+import DiagramPad from '@/components/form/DiagramPad.vue'
+import FirmaPad from '@/components/form/FirmaPad.vue'
+
 definePageMeta({
   layout: 'default',
 })
+
+// ─── Router & Store ───────────────────────────────────────────────────────────
+const router = useRouter()
+const formStore = useIngresoFormStore()
+
+// ─── Field Definitions ────────────────────────────────────────────────────────
+const step1Fields = fieldDefinitions.filter((f) => f.step === 1)
+const accesorioFields = fieldDefinitions.filter((f) => f.step === 3 && f.type === 'radio')
+
+// ─── Step Definitions ─────────────────────────────────────────────────────────
+const steps = [
+  { title: 'Identificación' },
+  { title: 'Tablero' },
+  { title: 'Accesorios' },
+  { title: 'Inspección Exterior' },
+  { title: 'Aceptación' },
+]
+
+// ─── Submitting state ─────────────────────────────────────────────────────────
+const isSubmitting = ref(false)
+
+// ─── Auto-save ────────────────────────────────────────────────────────────────
+const { debouncedSave, autoSaveError, lastSaveTime } = useAutoSave(
+  () => formStore.form,
+  '/api/sbo9/ingreso/draft',
+  2000,
+)
+
+const autoSaveStatus = computed(() => {
+  if (autoSaveError.value) return `Error: ${autoSaveError.value}`
+  if (lastSaveTime.value) return `Saved: ${formatTime(lastSaveTime.value)}`
+  return null
+})
+
+function formatTime(date: Date | null): string {
+  if (!date) return ''
+  return date.toLocaleTimeString()
+}
+
+// Watch form changes to trigger auto-save
+watch(
+  () => formStore.form,
+  () => debouncedSave(),
+  { deep: true },
+)
+
+// ─── On mount: load draft ─────────────────────────────────────────────────────
+onMounted(async () => {
+  try {
+    const draft = await $fetch('/api/sbo9/ingreso/draft', { method: 'GET' })
+    if (draft && typeof draft === 'object') {
+      Object.assign(formStore.form, draft)
+    }
+  } catch {
+    // Draft loading is best-effort — silent failure
+  }
+})
+
+// ─── Step validation ──────────────────────────────────────────────────────────
+function canProceedToStep(_step: number): boolean {
+  // Phase 3: will integrate useFormValidation per-step
+  return true
+}
+
+// ─── Submit ───────────────────────────────────────────────────────────────────
+async function handleSubmit(): Promise<void> {
+  isSubmitting.value = true
+  try {
+    await $fetch('/api/sbo9/ingreso/submit', {
+      method: 'POST',
+      body: formStore.form,
+    })
+
+    // Success: redirect to /control
+    setTimeout(() => router.push('/control'), 2000)
+  } catch {
+    // Error handling: Phase 3 will add toast notifications
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+// Expose handleSubmit for testing
+defineExpose({ handleSubmit })
 </script>
