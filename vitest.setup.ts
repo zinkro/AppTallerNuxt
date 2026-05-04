@@ -13,6 +13,9 @@ global.getCookie = (_event: unknown, name: string): string | undefined => {
 global.getRouterParams = (_event: unknown): Record<string, unknown> => {
   return (global as Record<string, unknown>).__test_router_params__ as Record<string, unknown> | undefined ?? {}
 }
+global.readBody = async (_event: unknown): Promise<unknown> => {
+  return (global as Record<string, unknown>).__test_body__ ?? {}
+}
 global.createError = ({
   statusCode,
   message,
