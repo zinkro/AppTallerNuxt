@@ -36,6 +36,12 @@ export interface ServiceCall {
   mileage: number
   status: string
   createdAt: string
+  // ─── Phase 3.A extensions ─────────────────────────────────────────────────
+  itemCode?: string
+  serialNumber?: string
+  color?: string
+  year?: number
+  vin?: string
 }
 
 // ─── FormSubmissionRequest — payload to submit a form ─────────────────────────

@@ -1,47 +1,112 @@
 // POST /api/sbo9/ingreso/submit
-// Submits complete form (stub for Phase 3)
+// Full INGRESO form submission: validate → B1 fetch → PDF → upload → email → cleanup
 
-export interface SubmitResponse {
-  success: boolean
-  docId: string
-  message: string
+import { getServiceCall, uploadAttachment, notifyEmail } from '../../../utils/sbo9Client'
+import { deleteDraft } from '../../../utils/redisClient'
+import { generateIngresoReceipt } from '../../../utils/pdfGenerator'
+import { SBO9APIError } from '../../../utils/types/sbo9'
+
+const DRAFT_KEY_PREFIX = 'draft:INGRESO'
+const DEFAULT_USER = 'default-user'
+
+// ─── Validation ───────────────────────────────────────────────────────────────
+
+export interface SubmitPostBody {
+  callId: string
+  aceptacionEmail: string
+  aceptacionNombre: string
+  [key: string]: unknown
 }
 
-export function buildSubmitResponse(): SubmitResponse {
-  return {
-    success: true,
-    docId: `DOC-${Date.now()}`,
-    message: 'Form submitted (stub for Phase 3)',
+export interface SubmitPostResponse {
+  success: true
+  docId: string
+  emailWarning?: boolean
+}
+
+function validateSubmitBody(body: SubmitPostBody): void {
+  if (!body.callId) {
+    throw createError({ statusCode: 400, message: 'Missing callId' })
+  }
+  if (!body.aceptacionEmail || !body.aceptacionEmail.trim()) {
+    throw createError({ statusCode: 400, message: 'Missing aceptacionEmail' })
+  }
+  if (!body.aceptacionNombre || !body.aceptacionNombre.trim()) {
+    throw createError({ statusCode: 400, message: 'Missing aceptacionNombre' })
   }
 }
 
-export function validateSubmitBody(body: unknown): boolean {
-  return body !== null && body !== undefined
+// ─── B1 error mapper ─────────────────────────────────────────────────────────
+
+function mapB1Error(err: unknown): never {
+  if (err instanceof SBO9APIError) {
+    const apiErr = err as SBO9APIError
+    if (apiErr.code === 'NOT_FOUND') {
+      throw createError({ statusCode: 404, message: 'Service call not found' })
+    }
+    throw createError({ statusCode: 502, message: 'B1 service unavailable' })
+  }
+  throw createError({ statusCode: 502, message: 'B1 service unavailable' })
 }
+
+// ─── Business logic (exported for unit testing) ───────────────────────────────
+
+export async function handleSubmitPost(body: SubmitPostBody): Promise<SubmitPostResponse> {
+  validateSubmitBody(body)
+
+  const { callId, aceptacionEmail, aceptacionNombre } = body
+
+  // STEP 1: Get ServiceCall from B1 (BLOCKING)
+  let serviceCall
+  try {
+    serviceCall = await getServiceCall(callId)
+  } catch (err) {
+    mapB1Error(err)
+  }
+
+  // STEP 2: Generate PDF (BLOCKING)
+  let pdfBuffer: Buffer
+  try {
+    pdfBuffer = await generateIngresoReceipt({ ...body, ...serviceCall })
+  } catch {
+    throw createError({ statusCode: 500, message: 'PDF generation failed' })
+  }
+
+  // STEP 3: Upload attachment to B1 (BLOCKING)
+  try {
+    await uploadAttachment(callId, pdfBuffer!, 'pdf')
+  } catch (err) {
+    mapB1Error(err)
+  }
+
+  // STEP 4: Send email notification (NON-BLOCKING)
+  let emailWarning = false
+  try {
+    await notifyEmail(callId, {
+      email: aceptacionEmail,
+      name: aceptacionNombre,
+      formType: 'INGRESO',
+    })
+  } catch (err) {
+    console.error('[submit.post] Email notification failed (non-blocking):', err)
+    emailWarning = true
+  }
+
+  // STEP 5: Delete Redis draft (NON-BLOCKING fire-and-forget)
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+  deleteDraft(draftKey).catch((err: unknown) => {
+    console.error('[submit.post] Draft cleanup failed (non-blocking):', err)
+  })
+
+  const response: SubmitPostResponse = { success: true, docId: callId }
+  if (emailWarning) response.emailWarning = true
+
+  return response
+}
+
+// ─── Event handler ─────────────────────────────────────────────────────────────
 
 export default defineEventHandler(async (event) => {
-  try {
-    const body = await readBody(event)
-
-    if (!validateSubmitBody(body)) {
-      throw createError({
-        statusCode: 400,
-        message: 'Form submission failed',
-        data: { field: 'unknown' },
-      })
-    }
-
-    // Phase 3: Validate full form + upload files + call sbo9dataapi
-    // Phase 2A: Accept and return success stub
-    return buildSubmitResponse()
-  } catch (_err) {
-    if ((_err as { statusCode?: number }).statusCode) {
-      throw _err
-    }
-    throw createError({
-      statusCode: 400,
-      message: 'Form submission failed',
-      data: { field: 'unknown' },
-    })
-  }
+  const body = await readBody<SubmitPostBody>(event)
+  return handleSubmitPost(body)
 })

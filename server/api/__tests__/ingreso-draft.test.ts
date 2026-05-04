@@ -1,11 +1,11 @@
 /**
  * TDD: Ingreso Draft endpoint tests
- * Tests the pure helper functions directly (no HTTP layer needed).
+ * Updated for Phase 3.A — tests new exported helpers.
  */
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'fs'
 import { resolve } from 'path'
-import { buildDraftResponse, parseDraftBody } from '../sbo9/ingreso/draft.post'
+import { buildDraftId } from '../sbo9/ingreso/draft.post'
 
 const ROOT = resolve(__dirname, '../../..')
 
@@ -15,35 +15,20 @@ describe('Ingreso Draft Endpoint - File exists', () => {
   })
 })
 
-describe('buildDraftResponse', () => {
-  it('returns a draftId string starting with "draft-"', () => {
-    const result = buildDraftResponse()
-    expect(result.draftId).toMatch(/^draft-\d+$/)
+describe('buildDraftId', () => {
+  it('returns a draftId string with INGRESO prefix', () => {
+    const result = buildDraftId('CALL-001')
+    expect(result).toBe('draft:INGRESO:CALL-001')
   })
 
-  it('returns a valid ISO timestamp', () => {
-    const result = buildDraftResponse()
-    const date = new Date(result.timestamp)
-    expect(date.toISOString()).toBe(result.timestamp)
+  it('includes the callId verbatim', () => {
+    const result = buildDraftId('MY-TEST-CALL')
+    expect(result).toMatch(/MY-TEST-CALL/)
   })
 
-  it('two calls produce different draftIds (timestamps differ)', async () => {
-    const r1 = buildDraftResponse()
-    await new Promise((resolve) => setTimeout(resolve, 2))
-    const r2 = buildDraftResponse()
-    // draftId uses Date.now() — at minimum the timestamps differ
-    expect(r1.timestamp).not.toBe(r2.timestamp)
-  })
-})
-
-describe('parseDraftBody', () => {
-  it('accepts any object body and returns it as-is', () => {
-    const body = { placa: 'ABC-123', km: '10000' }
-    expect(parseDraftBody(body)).toEqual(body)
-  })
-
-  it('accepts empty object body', () => {
-    const body = {}
-    expect(parseDraftBody(body)).toEqual({})
+  it('two different callIds produce different draftIds', () => {
+    const r1 = buildDraftId('CALL-AAA')
+    const r2 = buildDraftId('CALL-BBB')
+    expect(r1).not.toBe(r2)
   })
 })

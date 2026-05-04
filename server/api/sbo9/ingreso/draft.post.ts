@@ -1,34 +1,55 @@
 // POST /api/sbo9/ingreso/draft
-// Saves draft of form state (stub for Phase 3 persistence)
+// Saves INGRESO form draft to Redis (graceful fallback if Redis unavailable)
 
-export interface DraftResponse {
-  draftId: string
-  timestamp: string
+import { saveDraft } from '../../../utils/redisClient'
+
+const DRAFT_KEY_PREFIX = 'draft:INGRESO'
+const DEFAULT_USER = 'default-user'
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+export function buildDraftId(callId: string): string {
+  return `${DRAFT_KEY_PREFIX}:${callId}`
 }
 
-export function buildDraftResponse(): DraftResponse {
+// ─── Business logic (exported for unit testing) ───────────────────────────────
+
+export interface DraftPostBody {
+  callId: string
+  step: number
+  formData: Record<string, unknown>
+}
+
+export interface DraftPostResponse {
+  draftId: string
+  timestamp: number
+}
+
+export async function handleDraftPost(body: DraftPostBody): Promise<DraftPostResponse> {
+  const { callId, step, formData } = body
+
+  if (!callId) {
+    throw createError({ statusCode: 400, message: 'Missing callId' })
+  }
+
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+
+  try {
+    await saveDraft(draftKey, { step, formData })
+  } catch (err) {
+    // Graceful degradation: Redis failure is silent
+    console.error('[draft.post] Redis save failed (non-blocking):', err)
+  }
+
   return {
-    draftId: `draft-${Date.now()}`,
-    timestamp: new Date().toISOString(),
+    draftId: buildDraftId(callId),
+    timestamp: Date.now(),
   }
 }
 
-export function parseDraftBody(body: unknown): unknown {
-  return body
-}
+// ─── Event handler ─────────────────────────────────────────────────────────────
 
 export default defineEventHandler(async (event) => {
-  try {
-    const body = await readBody(event)
-    parseDraftBody(body)
-
-    // Phase 3: Save to database
-    // Phase 2: Accept and return success
-    return buildDraftResponse()
-  } catch {
-    throw createError({
-      statusCode: 400,
-      message: 'Failed to save draft',
-    })
-  }
+  const body = await readBody<DraftPostBody>(event)
+  return handleDraftPost(body)
 })
