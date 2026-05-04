@@ -80,3 +80,11 @@ export interface EntregaSubmitResponse {
   signatureWarning?: boolean
   emailWarning?: boolean
 }
+
+// ─── CierreSubmitResponse — CIERRE form submission response ──────────────────
+
+export interface CierreSubmitResponse {
+  success: true
+  docId: string
+  emailWarning?: boolean
+}
