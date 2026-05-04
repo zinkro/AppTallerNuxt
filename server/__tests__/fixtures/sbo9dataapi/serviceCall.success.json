@@ -1,0 +1,10 @@
+{
+  "callId": "SC-001",
+  "clientName": "Juan Pérez",
+  "clientRut": "12.345.678-9",
+  "vehiclePlate": "AB1234",
+  "vehicleModel": "Chevrolet Spark",
+  "mileage": 45000,
+  "status": "Open",
+  "createdAt": "2026-05-01T10:00:00Z"
+}
