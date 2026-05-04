@@ -1,21 +1,21 @@
+/**
+ * control/draft.post — updated for Phase 3.B real implementation
+ * Old stub tests replaced by the new TDD tests in
+ * __tests__/server/api/sbo9/control/draft.post.test.ts
+ *
+ * These smoke tests verify the module still exports correctly.
+ */
 import { describe, it, expect } from 'vitest'
-import { buildDraftResponse, validateDraftBody } from '../../../../server/api/sbo9/control/draft.post'
+import { buildDraftId } from '../../../../server/api/sbo9/control/draft.post'
 
-describe('control draft.post', () => {
-  it('buildDraftResponse returns draftId starting with "control-" and a timestamp', () => {
-    const response = buildDraftResponse()
-    expect(response.draftId).toMatch(/^control-/)
-    expect(typeof response.timestamp).toBe('string')
-    expect(new Date(response.timestamp).toISOString()).toBe(response.timestamp)
+describe('control draft.post — buildDraftId', () => {
+  it('buildDraftId returns "draft:CONTROL:{callId}" format', () => {
+    const id = buildDraftId('CALL-001')
+    expect(id).toBe('draft:CONTROL:CALL-001')
   })
 
-  it('validateDraftBody returns true when callID is present', () => {
-    const body = { callID: 'CALL-001', custmrName: 'Test' }
-    expect(validateDraftBody(body)).toBe(true)
-  })
-
-  it('validateDraftBody returns false when callID is missing', () => {
-    const body = { custmrName: 'Test' }
-    expect(validateDraftBody(body)).toBe(false)
+  it('buildDraftId uses the provided callId verbatim', () => {
+    const id = buildDraftId('SC-999')
+    expect(id).toBe('draft:CONTROL:SC-999')
   })
 })

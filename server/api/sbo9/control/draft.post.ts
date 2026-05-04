@@ -1,36 +1,55 @@
 // POST /api/sbo9/control/draft
-// Auto-save draft endpoint (stub for Phase 3 persistence)
+// Saves CONTROL form draft to Redis (graceful fallback if Redis unavailable)
 
-export interface ControlDraftResponse {
-  draftId: string
-  timestamp: string
+import { saveDraft } from '../../../utils/redisClient'
+
+const DRAFT_KEY_PREFIX = 'draft:CONTROL'
+const DEFAULT_USER = 'default-user'
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+export function buildDraftId(callId: string): string {
+  return `${DRAFT_KEY_PREFIX}:${callId}`
 }
 
-export function buildDraftResponse(): ControlDraftResponse {
+// ─── Business logic (exported for unit testing) ───────────────────────────────
+
+export interface DraftPostBody {
+  callId: string
+  step: number
+  formData: Record<string, unknown>
+}
+
+export interface DraftPostResponse {
+  draftId: string
+  timestamp: number
+}
+
+export async function handleDraftPost(body: DraftPostBody): Promise<DraftPostResponse> {
+  const { callId, step, formData } = body
+
+  if (!callId) {
+    throw createError({ statusCode: 400, message: 'Missing callId' })
+  }
+
+  const draftKey = `${DRAFT_KEY_PREFIX}:${callId}:${DEFAULT_USER}`
+
+  try {
+    await saveDraft(draftKey, { step, formData })
+  } catch (err) {
+    // Graceful degradation: Redis failure is silent
+    console.error('[control/draft.post] Redis save failed (non-blocking):', err)
+  }
+
   return {
-    draftId: `control-${Date.now()}`,
-    timestamp: new Date().toISOString(),
+    draftId: buildDraftId(callId),
+    timestamp: Date.now(),
   }
 }
 
-export function validateDraftBody(body: unknown): boolean {
-  if (!body || typeof body !== 'object') return false
-  const b = body as Record<string, unknown>
-  return typeof b.callID === 'string' && b.callID.length > 0
-}
+// ─── Event handler ─────────────────────────────────────────────────────────────
 
 export default defineEventHandler(async (event) => {
-  try {
-    const body = await readBody(event)
-
-    if (!validateDraftBody(body)) {
-      throw createError({ statusCode: 400, message: 'Invalid payload' })
-    }
-
-    // Phase 3: Save to database
-    return buildDraftResponse()
-  } catch (err) {
-    if ((err as { statusCode?: number }).statusCode) throw err
-    throw createError({ statusCode: 400, message: 'Invalid payload' })
-  }
+  const body = await readBody<DraftPostBody>(event)
+  return handleDraftPost(body)
 })

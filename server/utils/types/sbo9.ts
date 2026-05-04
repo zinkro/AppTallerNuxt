@@ -42,6 +42,8 @@ export interface ServiceCall {
   color?: string
   year?: number
   vin?: string
+  // ─── Phase 3.B extensions ─────────────────────────────────────────────────
+  insurer?: string
 }
 
 // ─── FormSubmissionRequest — payload to submit a form ─────────────────────────
@@ -59,4 +61,13 @@ export interface SBO9APIResponse<T = unknown> {
   success: boolean
   data?: T
   error?: string
+}
+
+// ─── ControlSubmitResponse — CONTROL form submission response ─────────────────
+
+export interface ControlSubmitResponse {
+  success: boolean
+  docId: string
+  photoWarning?: boolean
+  emailWarning?: boolean
 }
