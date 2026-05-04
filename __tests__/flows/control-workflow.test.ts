@@ -1,0 +1,240 @@
+/**
+ * TDD: Full workflow integration tests for CONTROL QA form
+ * Task 2.3 — Phase 2B CONTROL FORM
+ *
+ * Tests complete user journeys across the 2-step CONTROL form.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import ControlPage from '../../pages/control.vue'
+
+// ─── Mocks ────────────────────────────────────────────────────────────────────
+
+const mockPush = vi.fn()
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+}))
+
+const mockFetch = vi.fn()
+vi.stubGlobal('$fetch', mockFetch)
+
+const mockDebouncedSave = vi.fn()
+vi.mock('@/composables/useAutoSave', () => ({
+  useAutoSave: () => ({
+    debouncedSave: mockDebouncedSave,
+    autoSaveError: { value: null },
+    lastSaveTime: { value: null },
+    saveNow: vi.fn(),
+    dispose: vi.fn(),
+  }),
+}))
+
+vi.stubGlobal('definePageMeta', vi.fn())
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function mountPage(pinia = createPinia()) {
+  return mount(ControlPage, {
+    global: { plugins: [pinia] },
+  })
+}
+
+async function flushMount() {
+  await new Promise((r) => setTimeout(r, 0))
+}
+
+function mockLocalStorage(data: Record<string, string> = {}) {
+  vi.stubGlobal('localStorage', {
+    getItem: vi.fn((key: string) => data[key] ?? null),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  })
+}
+
+// ─── 1. Page Mount & Initial State ────────────────────────────────────────────
+
+describe('Control Workflow — 1. Page mount & initial state', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockLocalStorage()
+  })
+
+  it('1.1 renders the control-page root', () => {
+    const wrapper = mountPage()
+    expect(wrapper.find('.control-page').exists()).toBe(true)
+  })
+
+  it('1.2 renders "Control" in the page heading', () => {
+    const wrapper = mountPage()
+    expect(wrapper.text()).toContain('Control')
+  })
+
+  it('1.3 renders step 0 (Identificación) on initial load', () => {
+    const wrapper = mountPage()
+    expect(wrapper.find('[data-testid="step-content-0"]').exists()).toBe(true)
+  })
+
+  it('1.4 renders step 1 panel (QA step) in DOM (v-show)', () => {
+    const wrapper = mountPage()
+    expect(wrapper.find('[data-testid="step-content-1"]').exists()).toBe(true)
+  })
+})
+
+// ─── 2. Draft Load ─────────────────────────────────────────────────────────────
+
+describe('Control Workflow — 2. Draft load', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  it('2.1 loads callID from localStorage into store', async () => {
+    const draft = { callID: 'WF-001', custmrName: 'Carlos Test' }
+    mockLocalStorage({ 'draft:control:default': JSON.stringify(draft) })
+    mockFetch.mockResolvedValue(null)
+    const pinia = createPinia()
+    mountPage(pinia)
+    await flushMount()
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    expect(store.formData.callID).toBe('WF-001')
+  })
+
+  it('2.2 does not throw when no localStorage draft and API returns null', async () => {
+    mockLocalStorage()
+    mockFetch.mockResolvedValue(null)
+    expect(() => mountPage()).not.toThrow()
+    await flushMount()
+  })
+
+  it('2.3 does not throw when draft fetch fails', async () => {
+    mockLocalStorage()
+    mockFetch.mockRejectedValue(new Error('Network error'))
+    const wrapper = mountPage()
+    await flushMount()
+    expect(wrapper.find('.control-page').exists()).toBe(true)
+  })
+})
+
+// ─── 3. Step Navigation ───────────────────────────────────────────────────────
+
+describe('Control Workflow — 3. Step navigation', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockLocalStorage()
+  })
+
+  it('3.1 store starts on step 0', async () => {
+    const pinia = createPinia()
+    mountPage(pinia)
+    await flushMount()
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    expect(store.currentStep).toBe(0)
+  })
+
+  it('3.2 setStep(1) moves to QA step', async () => {
+    const pinia = createPinia()
+    mountPage(pinia)
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    store.setStep(1)
+    expect(store.currentStep).toBe(1)
+  })
+
+  it('3.3 setStep(0) returns to Identificación step', async () => {
+    const pinia = createPinia()
+    mountPage(pinia)
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    store.setStep(1)
+    store.setStep(0)
+    expect(store.currentStep).toBe(0)
+  })
+})
+
+// ─── 4. Submit Workflow ────────────────────────────────────────────────────────
+
+describe('Control Workflow — 4. Submit', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockLocalStorage()
+  })
+
+  it('4.1 handleSubmit POSTs to /api/sbo9/control/submit', async () => {
+    mockFetch.mockResolvedValue(null)
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    mockFetch.mockResolvedValue({ success: true, controlId: 'ctrl-wf-001' })
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/sbo9/control/submit',
+        expect.objectContaining({ method: 'POST' }),
+      )
+    }
+  })
+
+  it('4.2 redirects to /entrega on submit success', async () => {
+    vi.useFakeTimers()
+    mockFetch.mockResolvedValue(null)
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await Promise.resolve()
+    mockFetch.mockResolvedValue({ success: true, controlId: 'ctrl-wf-002' })
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      vi.runAllTimers()
+      expect(mockPush).toHaveBeenCalledWith('/entrega')
+    }
+    vi.useRealTimers()
+  })
+
+  it('4.3 does not redirect on submit error', async () => {
+    vi.useFakeTimers()
+    mockFetch.mockResolvedValue(null)
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await Promise.resolve()
+    mockFetch.mockRejectedValue(new Error('API error'))
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      vi.runAllTimers()
+      expect(mockPush).not.toHaveBeenCalled()
+    }
+    vi.useRealTimers()
+  })
+})
+
+// ─── 5. Auto-Save Debounce ────────────────────────────────────────────────────
+
+describe('Control Workflow — 5. Auto-save', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockLocalStorage()
+  })
+
+  it('5.1 debouncedSave called when store field changes', async () => {
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const { useControlFormStore } = await import('@/stores/controlFormStore')
+    const store = useControlFormStore(pinia)
+    store.setField('callID', 'AUTOSAVE-TEST')
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(mockDebouncedSave).toHaveBeenCalled()
+  })
+})

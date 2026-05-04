@@ -72,7 +72,7 @@
 **Duration:** 5–8 hours  
 **Estimated LOC:** 230–320
 
-### 2.1 Create `pages/control.vue`
+### 2.1 Create `pages/control.vue` ✅
 - On mount:
   - Initialize store: `const store = useControlFormStore()`
   - Try load draft from localStorage key `draft:control:${route.params.callID}`; fallback to GET `/api/sbo9/documents?callID=${callID}` → populate all 6 identification fields
@@ -87,7 +87,7 @@
   - Submit button (step 2 only): calls `validateStep(1)` → if valid, POST `/api/sbo9/control/submit` (multipart FormData) → on success, `navigateTo('/entrega')`; on error, show error toast/modal
 - Auto-save wiring: field change → `useAutoSave` debounce(2s) → POST `/api/sbo9/control/draft` + update `lastSaveTime`
 
-### 2.2 Create `CONTROL_FORM.md` Documentation
+### 2.2 Create `CONTROL_FORM.md` Documentation ✅
 - Component hierarchy: FormContainer → 2 steps → field components
 - Form structure: 17 fields × 2 steps (6 read-only identification, 10 QA + 1 photo)
 - Field reference table: name, type, validation rule, required
@@ -97,7 +97,7 @@
 - Known limitations: API stubs return mock responses (Phase 3: backend integration)
 - Future improvements: Phase 2C (Entrega form); Phase 3 (real backend)
 
-### 2.3 Verify Full Test Suite
+### 2.3 Verify Full Test Suite ✅
 - `npm run test`: expect 40–45 tests (26 PR 1 + 7 PR 2 + 4–5 workflow)
 - Verify 0 failures, 0 skipped
 - `npm run lint`: 0 errors, 0 warnings
