@@ -7,6 +7,7 @@ import { generateEntregaReceipt } from '../../../utils/pdfGenerator'
 import { validateSignatureFile } from '../../../utils/helpers/signatureValidation'
 import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
 import { extractUserId } from '../../../utils/helpers/userContext'
+import { auditLog } from '../../../utils/auditLogger'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { EntregaSubmitResponse } from '../../../utils/types/sbo9'
 import type { RedisLike } from '../../../utils/formSequencer'
@@ -140,6 +141,8 @@ export async function handleSubmitPost(
   if (signatureWarning) response.signatureWarning = true
   if (emailWarning) response.emailWarning = true
 
+  auditLog('submit', { userId, callId, form: 'entrega', status: 'success' }).catch(() => {})
+
   return response
 }
 
@@ -170,11 +173,17 @@ export default defineEventHandler(async (event) => {
 
   const query = getQuery(event)
   const userId = extractUserId(query, fields, getHeader(event, 'x-user-id') ?? undefined)
+  const callId = fields.callId ?? 'unknown'
 
-  return handleSubmitPost({
-    callId: fields.callId ?? '',
-    deliveryNotes: fields.deliveryNotes ?? '',
-    FirmaCliente,
-    ...fields,
-  }, userId)
+  try {
+    return await handleSubmitPost({
+      callId,
+      deliveryNotes: fields.deliveryNotes ?? '',
+      FirmaCliente,
+      ...fields,
+    }, userId)
+  } catch (err) {
+    auditLog('submit', { userId, callId, form: 'entrega', status: 'error', error: (err as Error)?.message }).catch(() => {})
+    throw err
+  }
 })

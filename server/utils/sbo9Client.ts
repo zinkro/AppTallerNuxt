@@ -15,14 +15,24 @@
 
 import { SBO9APIError } from './types/sbo9'
 import type { ServiceCall, SBO9APIResponse } from './types/sbo9'
+import { CircuitBreaker } from './circuitBreaker'
+import { logger } from './logger'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const BASE_URL = process.env.SBO9_API_URL ?? ''
 const API_SECRET = process.env.SBO9_API_SECRET ?? ''
-const REQUEST_TIMEOUT_MS = 5_000
+
+// Per-operation timeouts (Phase 3.F)
+const QUERY_TIMEOUT = 3_000
+const UPLOAD_TIMEOUT = 15_000
+const EMAIL_TIMEOUT = 5_000
+
 const MAX_RETRIES = 3
 const BACKOFF_MS = [0, 500, 1000] as const
+
+// Singleton circuit breaker for B1
+const circuitBreaker = new CircuitBreaker()
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
@@ -62,7 +72,7 @@ function mapError(error: unknown, attempt: number): SBO9APIError {
   const err = error as { statusCode?: number; message?: string; __isTimeout?: boolean }
 
   if (err.__isTimeout) {
-    return new SBO9APIError('TIMEOUT', `Request timed out after ${REQUEST_TIMEOUT_MS}ms`)
+    return new SBO9APIError('TIMEOUT', `Request timed out`)
   }
 
   if (err.statusCode === 404) {
@@ -85,6 +95,7 @@ function mapError(error: unknown, attempt: number): SBO9APIError {
 async function fetchWithRetry<T>(
   url: string,
   opts: Parameters<typeof $fetch>[1],
+  timeoutMs: number,
 ): Promise<T> {
   let lastError: unknown
 
@@ -97,7 +108,7 @@ async function fetchWithRetry<T>(
     try {
       const result = await withTimeout(
         $fetch<T>(url, opts as Parameters<typeof $fetch>[1]) as Promise<T>,
-        REQUEST_TIMEOUT_MS,
+        timeoutMs,
       )
       return result
     } catch (err) {
@@ -105,6 +116,7 @@ async function fetchWithRetry<T>(
 
       // Timeout — don't retry, bail immediately
       if ((err as { __isTimeout?: boolean })?.__isTimeout) {
+        logger.warn('sbo9Client: request timed out', { url, timeoutMs })
         throw mapError(err, attempt + 1)
       }
 
@@ -131,55 +143,95 @@ async function fetchWithRetry<T>(
   throw mapError(lastError, MAX_RETRIES)
 }
 
-// ─── Public API ───────────────────────────────────────────────────────────────
-
 /**
  * GET /sapServiceCall?callId={callId}
  * Fetches a service call record from sbo9dataapi.
+ * Timeout: 3s (QUERY_TIMEOUT)
  */
 export async function getServiceCall(callId: string): Promise<ServiceCall> {
+  if (!(await circuitBreaker.canExecute())) {
+    throw new SBO9APIError('CIRCUIT_OPEN', 'B1 circuit breaker is open — fast fail')
+  }
   const url = `${BASE_URL}/sapServiceCall?callId=${encodeURIComponent(callId)}`
-  const result = await fetchWithRetry<ServiceCall>(url, {
-    method: 'GET',
-    headers: getAuthHeaders(),
-  })
-  return result
+  try {
+    const result = await fetchWithRetry<ServiceCall>(url, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    }, QUERY_TIMEOUT)
+    await circuitBreaker.recordSuccess()
+    return result
+  } catch (err) {
+    if (err instanceof SBO9APIError && err.code === 'TIMEOUT') {
+      await circuitBreaker.recordTimeout()
+    } else {
+      await circuitBreaker.recordFailure()
+    }
+    throw err
+  }
 }
 
 /**
  * POST /sapServiceCall/{callId}/adjuntos
  * Uploads a file attachment (PDF, image) to a service call.
+ * Timeout: 15s (UPLOAD_TIMEOUT)
  */
 export async function uploadAttachment(
   callId: string,
   file: Buffer,
   type: string,
 ): Promise<SBO9APIResponse> {
+  if (!(await circuitBreaker.canExecute())) {
+    throw new SBO9APIError('CIRCUIT_OPEN', 'B1 circuit breaker is open — fast fail')
+  }
   const url = `${BASE_URL}/sapServiceCall/${encodeURIComponent(callId)}/adjuntos`
-  const result = await fetchWithRetry<SBO9APIResponse>(url, {
-    method: 'POST',
-    headers: {
-      'X-Internal-Secret': API_SECRET,
-      'X-Attachment-Type': type,
-    },
-    body: file,
-  })
-  return result
+  try {
+    const result = await fetchWithRetry<SBO9APIResponse>(url, {
+      method: 'POST',
+      headers: {
+        'X-Internal-Secret': API_SECRET,
+        'X-Attachment-Type': type,
+      },
+      body: file,
+    }, UPLOAD_TIMEOUT)
+    await circuitBreaker.recordSuccess()
+    return result
+  } catch (err) {
+    if (err instanceof SBO9APIError && err.code === 'TIMEOUT') {
+      await circuitBreaker.recordTimeout()
+    } else {
+      await circuitBreaker.recordFailure()
+    }
+    throw err
+  }
 }
 
 /**
  * POST /sapServiceCall/{callId}/notificacion
  * Sends an email notification for a service call.
+ * Timeout: 5s (EMAIL_TIMEOUT)
  */
 export async function notifyEmail(
   callId: string,
   emailData: Record<string, unknown>,
 ): Promise<SBO9APIResponse> {
+  if (!(await circuitBreaker.canExecute())) {
+    throw new SBO9APIError('CIRCUIT_OPEN', 'B1 circuit breaker is open — fast fail')
+  }
   const url = `${BASE_URL}/sapServiceCall/${encodeURIComponent(callId)}/notificacion`
-  const result = await fetchWithRetry<SBO9APIResponse>(url, {
-    method: 'POST',
-    headers: getAuthHeaders(),
-    body: JSON.stringify(emailData),
-  })
-  return result
+  try {
+    const result = await fetchWithRetry<SBO9APIResponse>(url, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(emailData),
+    }, EMAIL_TIMEOUT)
+    await circuitBreaker.recordSuccess()
+    return result
+  } catch (err) {
+    if (err instanceof SBO9APIError && err.code === 'TIMEOUT') {
+      await circuitBreaker.recordTimeout()
+    } else {
+      await circuitBreaker.recordFailure()
+    }
+    throw err
+  }
 }

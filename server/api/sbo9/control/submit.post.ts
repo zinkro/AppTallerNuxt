@@ -7,6 +7,7 @@ import { generateControlReport } from '../../../utils/pdfGenerator'
 import { validatePhotoFile } from '../../../utils/helpers/photoValidation'
 import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
 import { extractUserId } from '../../../utils/helpers/userContext'
+import { auditLog } from '../../../utils/auditLogger'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { ControlSubmitResponse } from '../../../utils/types/sbo9'
 import type { RedisLike } from '../../../utils/formSequencer'
@@ -137,6 +138,8 @@ export async function handleSubmitPost(
   if (!photoUploaded) response.photoUploaded = false
   if (emailWarning) response.emailWarning = true
 
+  auditLog('submit', { userId, callId, form: 'control', status: 'success' }).catch(() => {})
+
   return response
 }
 
@@ -168,20 +171,26 @@ export default defineEventHandler(async (event) => {
 
   const query = getQuery(event)
   const userId = extractUserId(query, fields, getHeader(event, 'x-user-id') ?? undefined)
+  const callId = fields.callId ?? 'unknown'
 
-  return handleSubmitPost({
-    callId: fields.callId ?? '',
-    inputControl01: fields.inputControl01 ?? '',
-    inputControl02: fields.inputControl02 ?? '',
-    inputControl03: fields.inputControl03 ?? '',
-    inputControl04: fields.inputControl04 ?? '',
-    inputControl05: fields.inputControl05 ?? '',
-    inputControl06: fields.inputControl06 ?? '',
-    inputControl07: fields.inputControl07 ?? '',
-    inputControl08: fields.inputControl08 ?? '',
-    inputControl09: fields.inputControl09 ?? '',
-    inputControl10: fields.inputControl10 ?? '',
-    foto,
-    ...fields,
-  }, userId)
+  try {
+    return await handleSubmitPost({
+      callId,
+      inputControl01: fields.inputControl01 ?? '',
+      inputControl02: fields.inputControl02 ?? '',
+      inputControl03: fields.inputControl03 ?? '',
+      inputControl04: fields.inputControl04 ?? '',
+      inputControl05: fields.inputControl05 ?? '',
+      inputControl06: fields.inputControl06 ?? '',
+      inputControl07: fields.inputControl07 ?? '',
+      inputControl08: fields.inputControl08 ?? '',
+      inputControl09: fields.inputControl09 ?? '',
+      inputControl10: fields.inputControl10 ?? '',
+      foto,
+      ...fields,
+    }, userId)
+  } catch (err) {
+    auditLog('submit', { userId, callId, form: 'control', status: 'error', error: (err as Error)?.message }).catch(() => {})
+    throw err
+  }
 })

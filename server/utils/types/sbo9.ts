@@ -9,6 +9,7 @@ export type SBO9ErrorCode =
   | 'RETRY_EXHAUSTED'
   | 'TIMEOUT'
   | 'NETWORK_ERROR'
+  | 'CIRCUIT_OPEN'
   | 'UNKNOWN'
 
 // ─── SBO9APIError — typed error class ────────────────────────────────────────

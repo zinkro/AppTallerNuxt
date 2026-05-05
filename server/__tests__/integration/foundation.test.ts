@@ -190,7 +190,8 @@ describe('Integration — full submit flow', () => {
 
     // Step 2: Save draft
     await saveDraft(`draft:INGRESO:${sc.callId}:user1`, { mileage: sc.mileage })
-    expect(mockSet).toHaveBeenCalledOnce()
+    // Circuit breaker recordSuccess also calls redis.set — at least 1 call expected
+    expect(mockSet).toHaveBeenCalled()
 
     // Step 3: Generate PDF
     const pdfBuf = await generateIngresoReceipt({

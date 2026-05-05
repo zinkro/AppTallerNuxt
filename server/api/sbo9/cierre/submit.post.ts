@@ -7,6 +7,7 @@ import { generateCierreReport } from '../../../utils/pdfGenerator'
 import { validateCierreNotes } from '../../../utils/helpers/cierreValidation'
 import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
 import { extractUserId } from '../../../utils/helpers/userContext'
+import { auditLog } from '../../../utils/auditLogger'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { CierreSubmitResponse } from '../../../utils/types/sbo9'
 import type { RedisLike } from '../../../utils/formSequencer'
@@ -116,6 +117,8 @@ export async function handleSubmitPost(
   const response: CierreSubmitResponse = { success: true, docId: callId }
   if (emailWarning) response.emailWarning = true
 
+  auditLog('submit', { userId, callId, form: 'cierre', status: 'success' }).catch(() => {})
+
   return response
 }
 
@@ -125,5 +128,11 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<CierreSubmitBody>(event)
   const query = getQuery(event)
   const userId = extractUserId(query, body as unknown as Record<string, unknown>, getHeader(event, 'x-user-id') ?? undefined)
-  return handleSubmitPost(body, userId)
+  try {
+    return await handleSubmitPost(body, userId)
+  } catch (err) {
+    const callId = body?.callId ?? 'unknown'
+    auditLog('submit', { userId, callId, form: 'cierre', status: 'error', error: (err as Error)?.message }).catch(() => {})
+    throw err
+  }
 })

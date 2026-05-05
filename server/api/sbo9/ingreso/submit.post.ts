@@ -6,6 +6,7 @@ import { deleteDraft } from '../../../utils/redisClient'
 import { generateIngresoReceipt } from '../../../utils/pdfGenerator'
 import { canSubmitForm, markFormSubmitted } from '../../../utils/formSequencer'
 import { extractUserId } from '../../../utils/helpers/userContext'
+import { auditLog } from '../../../utils/auditLogger'
 import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { RedisLike } from '../../../utils/formSequencer'
 
@@ -123,6 +124,9 @@ export async function handleSubmitPost(
   const response: SubmitPostResponse = { success: true, docId: callId }
   if (emailWarning) response.emailWarning = true
 
+  // Audit log (fire-and-forget)
+  auditLog('submit', { userId, callId, form: 'ingreso', status: 'success' }).catch(() => {})
+
   return response
 }
 
@@ -132,5 +136,11 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<SubmitPostBody>(event)
   const query = getQuery(event)
   const userId = extractUserId(query, body, getHeader(event, 'x-user-id') ?? undefined)
-  return handleSubmitPost(body, userId)
+  try {
+    return await handleSubmitPost(body, userId)
+  } catch (err) {
+    const callId = body?.callId ?? 'unknown'
+    auditLog('submit', { userId, callId, form: 'ingreso', status: 'error', error: (err as Error)?.message }).catch(() => {})
+    throw err
+  }
 })

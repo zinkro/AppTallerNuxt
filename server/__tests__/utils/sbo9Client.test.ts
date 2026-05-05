@@ -14,6 +14,21 @@ import type { ServiceCall } from '../../utils/types/sbo9'
 
 const mockFetch = vi.fn()
 
+// ─── Mock CircuitBreaker (Phase 3.F) ──────────────────────────────────────────
+// sbo9Client now uses CircuitBreaker which requires Redis. Mock it so existing
+// Phase 3.0 tests don't need a Redis connection.
+vi.mock('../../utils/circuitBreaker', () => {
+  function CircuitBreakerMock() {
+    return {
+      canExecute: vi.fn().mockResolvedValue(true),
+      recordSuccess: vi.fn().mockResolvedValue(undefined),
+      recordFailure: vi.fn().mockResolvedValue(undefined),
+      recordTimeout: vi.fn().mockResolvedValue(undefined),
+    }
+  }
+  return { CircuitBreaker: CircuitBreakerMock }
+})
+
 vi.mock('../../utils/sbo9Client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/sbo9Client')>()
   return actual
