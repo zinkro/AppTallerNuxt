@@ -13,7 +13,6 @@ import type { ControlSubmitResponse } from '../../../utils/types/sbo9'
 import type { RedisLike } from '../../../utils/formSequencer'
 
 const DRAFT_KEY_PREFIX = 'draft:CONTROL'
-const DEFAULT_USER = 'default-user'
 
 // ─── Photo file shape (from multipart or direct call) ─────────────────────────
 

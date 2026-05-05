@@ -68,6 +68,11 @@ import { onMounted, ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useControlFormStore } from '@/stores/controlFormStore'
 import { useAutoSave } from '@/composables/useAutoSave'
+import { useFormValidation } from '@/composables/useFormValidation'
+import { useFormSequencing } from '@/composables/useFormSequencing'
+import { useCrossFormPrefill } from '@/composables/useCrossFormPrefill'
+import { useToastNotifier } from '@/composables/useToastNotifier'
+import { useMultiUser } from '@/composables/useMultiUser'
 import { allFields } from '@/utils/controlFieldDefinitions'
 import FormContainer from '@/components/form/FormContainer.vue'
 import FormFieldText from '@/components/form/FormFieldText.vue'
@@ -81,6 +86,13 @@ definePageMeta({
 // ─── Router & Store ───────────────────────────────────────────────────────────
 const router = useRouter()
 const store = useControlFormStore()
+
+// ─── Composables ──────────────────────────────────────────────────────────────
+const { validateForm } = useFormValidation('control')
+const { checkSequence, markFormSubmitted } = useFormSequencing('control')
+const { loadPrefill, applyPrefill } = useCrossFormPrefill('control')
+const { showToast } = useToastNotifier()
+const { userId } = useMultiUser()
 
 // ─── Field Definitions ────────────────────────────────────────────────────────
 const step1Fields = allFields.filter((f) => f.step === 1)
@@ -121,26 +133,36 @@ watch(
   { deep: true },
 )
 
-// ─── On mount: load draft ─────────────────────────────────────────────────────
+// ─── On mount: check sequence + load draft + prefill ─────────────────────────
 onMounted(async () => {
+  // Check sequencing
+  const seq = await checkSequence('', userId.value)
+  if (!seq.allowed) {
+    showToast('warning', seq.reason ?? 'Debe completar el formulario anterior primero')
+    if (seq.redirectTo) router.push(seq.redirectTo)
+    return
+  }
+
+  // Load draft
   try {
-    // Try localStorage draft first
     const localKey = `draft:control:${store.formData.callID ?? 'default'}`
     const local = localStorage.getItem(localKey)
     if (local) {
       const parsed = JSON.parse(local)
       store.loadDraft({ formData: parsed, draftId: 'local', savedAt: new Date().toISOString() })
-      return
-    }
-
-    // Fallback: API draft endpoint
-    const draft = await $fetch('/api/sbo9/control/draft', { method: 'GET' })
-    if (draft && typeof draft === 'object') {
-      store.loadDraft({ formData: draft as Record<string, unknown>, draftId: 'api', savedAt: new Date().toISOString() })
+    } else {
+      const draft = await $fetch('/api/sbo9/control/draft', { method: 'GET' })
+      if (draft && typeof draft === 'object') {
+        store.loadDraft({ formData: draft as Record<string, unknown>, draftId: 'api', savedAt: new Date().toISOString() })
+      }
     }
   } catch {
     // Draft loading is best-effort — silent failure
   }
+
+  // Load and apply cross-form prefill from INGRESO
+  const prefill = await loadPrefill('', userId.value)
+  applyPrefill(store.formData as Record<string, unknown>, prefill)
 
   store.setStep(0)
 })
@@ -154,18 +176,30 @@ function canProceedToStep(step: number): boolean {
 
 // ─── Submit ───────────────────────────────────────────────────────────────────
 async function handleSubmit(): Promise<void> {
+  // Validate full form
+  const validationResult = await validateForm(store.formData as Record<string, unknown>)
+  if (!validationResult.valid) {
+    showToast('error', 'Por favor corrija los errores del formulario')
+    return
+  }
+
   isSubmitting.value = true
   submitError.value = null
   try {
     await $fetch('/api/sbo9/control/submit', {
       method: 'POST',
-      body: store.formData,
+      body: { ...store.formData, userId: userId.value },
     })
+
+    await markFormSubmitted()
+    showToast('success', 'Control enviado exitosamente')
 
     // Success: redirect to /entrega
     setTimeout(() => router.push('/entrega'), 2000)
   } catch (err) {
-    submitError.value = err instanceof Error ? err.message : 'Error al enviar el formulario'
+    const msg = err instanceof Error ? err.message : 'Error al enviar el formulario'
+    submitError.value = msg
+    showToast('error', msg)
   } finally {
     isSubmitting.value = false
   }

@@ -5,7 +5,6 @@
 
 import type { FormType } from './types/sbo9'
 export type { FormState, FormStatus, DashboardEntry } from './types/sbo9'
-import type { FormState, FormStatus, DashboardEntry } from './types/sbo9'
 
 export interface DashboardResult {
   forms: DashboardEntry[]

@@ -71,7 +71,7 @@ describe('getDashboardData', () => {
     mockRedis.keys.mockResolvedValue([
       'draft:INGRESO:CALL-001:user-1',
     ])
-    const resultUser2 = await getDashboardData('user-2', mockRedis as never)
+    const _resultUser2 = await getDashboardData('user-2', mockRedis as never)
     // keys() was called with user-2 pattern, mock returns user-1 key
     // but parsing should NOT include it (key doesn't match user-2)
     const resultKeys = mockRedis.keys.mock.calls[0][0]

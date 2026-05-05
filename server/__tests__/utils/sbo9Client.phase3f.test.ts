@@ -6,7 +6,6 @@
  * circuit breaker checked, circuit open → fast-fail
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { SBO9APIError } from '../../utils/types/sbo9'
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 const mockFetch = vi.fn()

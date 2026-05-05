@@ -11,7 +11,6 @@ import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { RedisLike } from '../../../utils/formSequencer'
 
 const DRAFT_KEY_PREFIX = 'draft:INGRESO'
-const DEFAULT_USER = 'default-user'
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 

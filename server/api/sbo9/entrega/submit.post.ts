@@ -28,7 +28,6 @@ export function validateSubmitBody(body: unknown): boolean {
 }
 
 const DRAFT_KEY_PREFIX = 'draft:ENTREGA'
-const DEFAULT_USER = 'default-user'
 
 // ─── Signature file shape ─────────────────────────────────────────────────────
 

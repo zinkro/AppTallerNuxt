@@ -32,6 +32,34 @@ vi.mock('@/composables/useAutoSave', () => ({
 
 vi.stubGlobal('definePageMeta', vi.fn())
 
+const mockCheckSequence = vi.fn()
+const mockMarkFormSubmitted = vi.fn()
+vi.mock('@/composables/useFormSequencing', () => ({
+  useFormSequencing: () => ({
+    checkSequence: mockCheckSequence,
+    markFormSubmitted: mockMarkFormSubmitted,
+    getCurrentFormIndex: vi.fn().mockReturnValue(0),
+    canGoBackward: vi.fn().mockReturnValue(false),
+  }),
+}))
+
+vi.mock('@/composables/useFormValidation', () => ({
+  useFormValidation: () => ({
+    validateForm: vi.fn().mockResolvedValue({ valid: true, errors: [] }),
+    validateStep: vi.fn().mockResolvedValue({ valid: true, errors: [] }),
+    validateField: vi.fn().mockResolvedValue({ valid: true }),
+    getStepSchema: vi.fn(),
+  }),
+}))
+
+vi.mock('@/composables/useToastNotifier', () => ({
+  useToastNotifier: () => ({
+    showToast: vi.fn(),
+    dismissToast: vi.fn(),
+    activeToasts: { value: [] },
+  }),
+}))
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function mountPage(pinia = createPinia()) {
@@ -50,6 +78,7 @@ describe('Ingreso Workflow — 1. Page mount & initial state', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
@@ -88,6 +117,7 @@ describe('Ingreso Workflow — 2. Draft loading', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
   })
 
   it('2.1 populates store fields from draft response', async () => {
@@ -122,6 +152,7 @@ describe('Ingreso Workflow — 3. Step navigation', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
@@ -170,6 +201,7 @@ describe('Ingreso Workflow — 4. Step 1 Identificación fields', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
@@ -201,6 +233,7 @@ describe('Ingreso Workflow — 5. Step 2 Tablero', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
@@ -237,6 +270,7 @@ describe('Ingreso Workflow — 6. Step 3 Accesorios', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
@@ -275,6 +309,7 @@ describe('Ingreso Workflow — 7. Auto-save', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
@@ -312,6 +347,7 @@ describe('Ingreso Workflow — 8. Step 5 Aceptación & submission', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
   })
 
   it('8.1 aceptacionEmail initializes to empty string', async () => {
@@ -391,6 +427,7 @@ describe('Ingreso Workflow — 9. Edge cases', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 

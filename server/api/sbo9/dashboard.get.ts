@@ -3,8 +3,7 @@
 
 import { getDashboardData } from '../../utils/dashboardHelper'
 import { extractUserId } from '../../utils/helpers/userContext'
-import type { RedisWithKeys } from '../../utils/dashboardHelper'
-import type { DashboardResult } from '../../utils/dashboardHelper'
+import type { RedisWithKeys, DashboardResult } from '../../utils/dashboardHelper'
 
 // ─── Business logic (exported for unit testing) ───────────────────────────────
 
@@ -31,12 +30,6 @@ export default defineEventHandler(async (event) => {
 
   // For the event handler, we need a real redis client
   // Import lazily to avoid issues in test environments
-  const { getDashboardData: getData } = await import('../../utils/dashboardHelper')
-
-  // Use a minimal Redis-like wrapper around the global redis client
-  // We pass a no-op redis if none is configured
-  const { loadDraft } = await import('../../utils/redisClient')
-
   // Get the redis client from the module's internal state via a thin wrapper
   // dashboardHelper accepts any object with .keys() — we use ioredis directly
   let redis: RedisWithKeys

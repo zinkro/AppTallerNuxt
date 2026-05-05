@@ -24,8 +24,9 @@ afterEach(() => {
 // Helper to invoke the handler
 async function invokeHealthHandler() {
   const mod = await import('../../../api/sbo9/health.get')
-  const handler = (mod.default as { handler?: Function }) ?.handler ?? mod.default
-  return handler()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handler = (mod.default as any).handler ?? mod.default
+  return handler() as Promise<{ status: string; checks: Record<string, string>; errorCount: number; uptime: number }>
 }
 
 describe('GET /api/sbo9/health — all healthy', () => {

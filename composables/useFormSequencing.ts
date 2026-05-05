@@ -39,7 +39,7 @@ export function useFormSequencing(currentForm: FormType) {
 
     // Check that the previous form was submitted
     const previousForm = FORM_ORDER[idx - 1]
-    const draftData = await ($fetch as Function)(`/api/sbo9/${previousForm}/draft.get`, {
+    const draftData = await ($fetch as (url: string, opts?: unknown) => Promise<{status?: string} | null>)(`/api/sbo9/${previousForm}/draft.get`, {
       query: { callId, userId },
     })
 

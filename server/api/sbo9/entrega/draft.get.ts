@@ -8,7 +8,6 @@ import { SBO9APIError } from '../../../utils/types/sbo9'
 import type { ServiceCall } from '../../../utils/types/sbo9'
 
 const DRAFT_KEY_PREFIX = 'draft:ENTREGA'
-const DEFAULT_USER = 'default-user'
 
 // ─── Pure helper: map ServiceCall to ENTREGA form shape ───────────────────────
 

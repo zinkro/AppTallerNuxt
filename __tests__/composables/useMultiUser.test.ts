@@ -3,7 +3,7 @@
  * Task 4.2.2
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 
 // We import the extractUserId pure function directly for unit testing
 import { extractUserId } from '../../composables/useMultiUser'

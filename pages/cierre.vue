@@ -107,6 +107,10 @@ import { onMounted, ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCierreFormStore } from '@/stores/cierreFormStore'
 import { useAutoSave } from '@/composables/useAutoSave'
+import { useFormValidation } from '@/composables/useFormValidation'
+import { useFormSequencing } from '@/composables/useFormSequencing'
+import { useToastNotifier } from '@/composables/useToastNotifier'
+import { useMultiUser } from '@/composables/useMultiUser'
 import { allFields } from '@/utils/cierreFieldDefinitions'
 import FormContainer from '@/components/form/FormContainer.vue'
 import FormFieldText from '@/components/form/FormFieldText.vue'
@@ -118,6 +122,12 @@ definePageMeta({
 // ─── Router & Store ───────────────────────────────────────────────────────────
 const router = useRouter()
 const store = useCierreFormStore()
+
+// ─── Composables ──────────────────────────────────────────────────────────────
+const { validateForm } = useFormValidation('cierre')
+const { checkSequence, markFormSubmitted } = useFormSequencing('cierre')
+const { showToast } = useToastNotifier()
+const { userId } = useMultiUser()
 
 // ─── Field Definitions ────────────────────────────────────────────────────────
 const readonlyFields = allFields.filter((f) => f.readonly)
@@ -161,8 +171,17 @@ watch(
   { deep: true },
 )
 
-// ─── On mount: load draft ─────────────────────────────────────────────────────
+// ─── On mount: sequence check + load draft ────────────────────────────────────
 onMounted(async () => {
+  // Sequencing enforcement
+  const seq = await checkSequence('', userId.value)
+  if (!seq.allowed) {
+    showToast('warning', seq.reason ?? 'Debes completar los formularios anteriores primero')
+    router.push(seq.redirectTo ?? '/entrega')
+    return
+  }
+
+  // Load draft
   try {
     const localKey = `draft:cierre:${store.formData.callID ?? 'default'}`
     const local = localStorage.getItem(localKey)
@@ -191,12 +210,21 @@ async function handleSubmit(): Promise<void> {
   isSubmitting.value = true
   submitError.value = null
   try {
+    // Validate before submit
+    const validation = await validateForm(store.formData)
+    if (!validation.valid) {
+      showToast('error', validation.errors?.[0] ?? 'Por favor corrige los errores del formulario')
+      return
+    }
+
     await $fetch('/api/sbo9/cierre/submit', {
       method: 'POST',
-      body: store.formData,
+      body: { ...store.formData, userId: userId.value },
     })
 
+    await markFormSubmitted()
     isSubmitted.value = true
+    showToast('success', '¡Solicitud cerrada exitosamente!')
   } catch (err) {
     submitError.value = err instanceof Error ? err.message : 'Error al cerrar la solicitud'
   } finally {

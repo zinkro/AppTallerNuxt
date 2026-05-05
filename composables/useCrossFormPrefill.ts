@@ -46,7 +46,7 @@ export function useCrossFormPrefill(currentForm: FormType) {
   async function loadPrefill(callId: string, userId: string): Promise<Record<string, unknown>> {
     if (!previousForm) return {}
 
-    const response = await ($fetch as Function)(`/api/sbo9/${previousForm}/draft.get`, {
+    const response = await ($fetch as (url: string, opts?: unknown) => Promise<unknown>)(`/api/sbo9/${previousForm}/draft.get`, {
       query: { callId, userId },
     })
 

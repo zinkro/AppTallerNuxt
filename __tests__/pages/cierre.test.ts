@@ -1,6 +1,7 @@
 /**
  * TDD: pages/cierre.vue integration tests
  * Phase 4 — Phase 2D CIERRE FORM
+ * Phase 4 PR3: + validation, sequencing, toasts, userId
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -25,6 +26,44 @@ vi.mock('@/composables/useAutoSave', () => ({
     lastSaveTime: { value: null },
     saveNow: vi.fn(),
     dispose: vi.fn(),
+  }),
+}))
+
+// Phase 4 PR3 composable mocks
+const mockValidateForm = vi.fn()
+vi.mock('@/composables/useFormValidation', () => ({
+  useFormValidation: () => ({
+    validateForm: mockValidateForm,
+    validateStep: vi.fn().mockResolvedValue({ valid: true, errors: [] }),
+    validateField: vi.fn().mockResolvedValue({ valid: true }),
+    getStepSchema: vi.fn(),
+  }),
+}))
+
+const mockCheckSequence = vi.fn()
+const mockMarkFormSubmitted = vi.fn()
+vi.mock('@/composables/useFormSequencing', () => ({
+  useFormSequencing: () => ({
+    checkSequence: mockCheckSequence,
+    markFormSubmitted: mockMarkFormSubmitted,
+    getCurrentFormIndex: vi.fn().mockReturnValue(3),
+    canGoBackward: vi.fn().mockReturnValue(true),
+  }),
+}))
+
+vi.mock('@/composables/useCrossFormPrefill', () => ({
+  useCrossFormPrefill: () => ({
+    loadPrefill: vi.fn().mockResolvedValue({}),
+    applyPrefill: vi.fn(),
+  }),
+}))
+
+const mockShowToast = vi.fn()
+vi.mock('@/composables/useToastNotifier', () => ({
+  useToastNotifier: () => ({
+    showToast: mockShowToast,
+    dismissToast: vi.fn(),
+    activeToasts: { value: [] },
   }),
 }))
 
@@ -57,6 +96,7 @@ describe('pages/cierre.vue — 1. Mount', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -82,6 +122,7 @@ describe('pages/cierre.vue — 2. Draft load from localStorage', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
   })
 
   it('2.1 loads NotasCierre from localStorage draft', async () => {
@@ -123,6 +164,7 @@ describe('pages/cierre.vue — 3. Read-only fields', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -140,6 +182,7 @@ describe('pages/cierre.vue — 4. Editable fields', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -160,6 +203,7 @@ describe('pages/cierre.vue — 5. Submit button gating', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -194,6 +238,9 @@ describe('pages/cierre.vue — 6. Submit', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockMarkFormSubmitted.mockResolvedValue(undefined)
     mockLocalStorage()
   })
 
@@ -263,6 +310,9 @@ describe('pages/cierre.vue — 7. Navigation buttons', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockMarkFormSubmitted.mockResolvedValue(undefined)
     mockLocalStorage()
   })
 
@@ -297,6 +347,102 @@ describe('pages/cierre.vue — 7. Navigation buttons', () => {
         await btn.trigger('click')
         expect(mockPush).toHaveBeenCalledWith('/')
       }
+    }
+  })
+})
+
+// ─── Phase 4 PR3: Composable Integration Tests ────────────────────────────────
+
+describe('pages/cierre.vue — 8. Sequencing enforcement', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockLocalStorage()
+  })
+
+  it('8.1 checks sequence on mount', async () => {
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    const pinia = createPinia()
+    mount(CierrePage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockCheckSequence).toHaveBeenCalled()
+  })
+
+  it('8.2 redirects to /entrega when ENTREGA not submitted', async () => {
+    mockCheckSequence.mockResolvedValue({
+      allowed: false,
+      redirectTo: '/entrega',
+      reason: 'Must complete ENTREGA first',
+    })
+    const pinia = createPinia()
+    mount(CierrePage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockPush).toHaveBeenCalledWith('/entrega')
+  })
+
+  it('8.3 shows warning toast on sequencing failure', async () => {
+    mockCheckSequence.mockResolvedValue({
+      allowed: false,
+      redirectTo: '/entrega',
+      reason: 'Must complete ENTREGA first',
+    })
+    const pinia = createPinia()
+    mount(CierrePage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockShowToast).toHaveBeenCalledWith('warning', expect.any(String))
+  })
+})
+
+describe('pages/cierre.vue — 9. Validation & userId', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockMarkFormSubmitted.mockResolvedValue(undefined)
+    mockLocalStorage()
+  })
+
+  it('9.1 validates form before submit', async () => {
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockFetch.mockResolvedValue({ success: true })
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      expect(mockValidateForm).toHaveBeenCalled()
+    }
+  })
+
+  it('9.2 shows final success toast on submit', async () => {
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockFetch.mockResolvedValue({ success: true })
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      expect(mockShowToast).toHaveBeenCalledWith('success', expect.any(String))
+    }
+  })
+
+  it('9.3 passes userId in submit body', async () => {
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockFetch.mockResolvedValue({ success: true })
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      const submitCall = (mockFetch as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c: unknown[]) => c[0] === '/api/sbo9/cierre/submit',
+      )
+      expect(submitCall?.[1]?.body).toHaveProperty('userId')
     }
   })
 })

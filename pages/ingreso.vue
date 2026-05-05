@@ -124,6 +124,10 @@ import { onMounted, ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useIngresoFormStore } from '@/stores/ingresoFormStore'
 import { useAutoSave } from '@/composables/useAutoSave'
+import { useFormValidation } from '@/composables/useFormValidation'
+import { useFormSequencing } from '@/composables/useFormSequencing'
+import { useToastNotifier } from '@/composables/useToastNotifier'
+import { useMultiUser } from '@/composables/useMultiUser'
 import { fieldDefinitions } from '@/utils/ingresoFieldDefinitions'
 import FormContainer from '@/components/form/FormContainer.vue'
 import FormFieldText from '@/components/form/FormFieldText.vue'
@@ -140,6 +144,12 @@ definePageMeta({
 // ─── Router & Store ───────────────────────────────────────────────────────────
 const router = useRouter()
 const formStore = useIngresoFormStore()
+
+// ─── Composables ──────────────────────────────────────────────────────────────
+const { validateForm } = useFormValidation('ingreso')
+const { checkSequence, markFormSubmitted } = useFormSequencing('ingreso')
+const { showToast } = useToastNotifier()
+const { userId } = useMultiUser()
 
 // ─── Field Definitions ────────────────────────────────────────────────────────
 const step1Fields = fieldDefinitions.filter((f) => f.step === 1)
@@ -182,8 +192,17 @@ watch(
   { deep: true },
 )
 
-// ─── On mount: load draft ─────────────────────────────────────────────────────
+// ─── On mount: check sequence + load draft ────────────────────────────────────
 onMounted(async () => {
+  // Check sequencing (ingreso is always first — but call for UI consistency)
+  const seq = await checkSequence('', userId.value)
+  if (!seq.allowed) {
+    showToast('warning', seq.reason ?? 'Acceso no permitido')
+    if (seq.redirectTo) router.push(seq.redirectTo)
+    return
+  }
+
+  // Load draft
   try {
     const draft = await $fetch('/api/sbo9/ingreso/draft', { method: 'GET' })
     if (draft && typeof draft === 'object') {
@@ -196,23 +215,32 @@ onMounted(async () => {
 
 // ─── Step validation ──────────────────────────────────────────────────────────
 function canProceedToStep(_step: number): boolean {
-  // Phase 3: will integrate useFormValidation per-step
   return true
 }
 
 // ─── Submit ───────────────────────────────────────────────────────────────────
 async function handleSubmit(): Promise<void> {
+  // Validate full form
+  const validationResult = await validateForm(formStore.form as Record<string, unknown>)
+  if (!validationResult.valid) {
+    showToast('error', 'Por favor corrija los errores del formulario')
+    return
+  }
+
   isSubmitting.value = true
   try {
     await $fetch('/api/sbo9/ingreso/submit', {
       method: 'POST',
-      body: formStore.form,
+      body: { ...formStore.form, userId: userId.value },
     })
+
+    await markFormSubmitted()
+    showToast('success', 'Formulario enviado exitosamente')
 
     // Success: redirect to /control
     setTimeout(() => router.push('/control'), 2000)
-  } catch {
-    // Error handling: Phase 3 will add toast notifications
+  } catch (err) {
+    showToast('error', `Error al enviar: ${err instanceof Error ? err.message : 'Error desconocido'}`)
   } finally {
     isSubmitting.value = false
   }

@@ -1,6 +1,7 @@
 /**
  * TDD: pages/control.vue integration tests
  * Task 2.1 — Phase 2B CONTROL FORM
+ * Phase 4 PR3: + validation, sequencing, prefill, toasts, userId integration
  *
  * Tests: mount, draft loading, navigation, submit success/error, auto-save
  */
@@ -30,6 +31,46 @@ vi.mock('@/composables/useAutoSave', () => ({
   }),
 }))
 
+// Phase 4 PR3 composable mocks
+const mockValidateForm = vi.fn()
+vi.mock('@/composables/useFormValidation', () => ({
+  useFormValidation: () => ({
+    validateForm: mockValidateForm,
+    validateStep: vi.fn().mockResolvedValue({ valid: true, errors: [] }),
+    validateField: vi.fn().mockResolvedValue({ valid: true }),
+    getStepSchema: vi.fn(),
+  }),
+}))
+
+const mockCheckSequence = vi.fn()
+const mockMarkFormSubmitted = vi.fn()
+vi.mock('@/composables/useFormSequencing', () => ({
+  useFormSequencing: () => ({
+    checkSequence: mockCheckSequence,
+    markFormSubmitted: mockMarkFormSubmitted,
+    getCurrentFormIndex: vi.fn().mockReturnValue(1),
+    canGoBackward: vi.fn().mockReturnValue(true),
+  }),
+}))
+
+const mockLoadPrefill = vi.fn()
+const mockApplyPrefill = vi.fn()
+vi.mock('@/composables/useCrossFormPrefill', () => ({
+  useCrossFormPrefill: () => ({
+    loadPrefill: mockLoadPrefill,
+    applyPrefill: mockApplyPrefill,
+  }),
+}))
+
+const mockShowToast = vi.fn()
+vi.mock('@/composables/useToastNotifier', () => ({
+  useToastNotifier: () => ({
+    showToast: mockShowToast,
+    dismissToast: vi.fn(),
+    activeToasts: { value: [] },
+  }),
+}))
+
 vi.stubGlobal('definePageMeta', vi.fn())
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -51,6 +92,9 @@ describe('pages/control.vue — 1. Mount', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockLoadPrefill.mockResolvedValue({})
   })
 
   it('1.1 renders the control-page root element', () => {
@@ -79,6 +123,8 @@ describe('pages/control.vue — 2. Draft loading', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockLoadPrefill.mockResolvedValue({})
   })
 
   it('2.1 populates store from localStorage draft on mount', async () => {
@@ -126,6 +172,8 @@ describe('pages/control.vue — 3. Navigation forward', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockLoadPrefill.mockResolvedValue({})
     vi.stubGlobal('localStorage', {
       getItem: vi.fn().mockReturnValue(null),
       setItem: vi.fn(),
@@ -161,6 +209,8 @@ describe('pages/control.vue — 4. Navigation backward', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockLoadPrefill.mockResolvedValue({})
     vi.stubGlobal('localStorage', {
       getItem: vi.fn().mockReturnValue(null),
       setItem: vi.fn(),
@@ -186,6 +236,10 @@ describe('pages/control.vue — 5. Submit success', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockLoadPrefill.mockResolvedValue({})
+    mockMarkFormSubmitted.mockResolvedValue(undefined)
     vi.stubGlobal('localStorage', {
       getItem: vi.fn().mockReturnValue(null),
       setItem: vi.fn(),
@@ -234,6 +288,9 @@ describe('pages/control.vue — 6. Submit error', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockLoadPrefill.mockResolvedValue({})
     vi.stubGlobal('localStorage', {
       getItem: vi.fn().mockReturnValue(null),
       setItem: vi.fn(),
@@ -280,6 +337,8 @@ describe('pages/control.vue — 7. Auto-save', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockLoadPrefill.mockResolvedValue({})
     vi.stubGlobal('localStorage', {
       getItem: vi.fn().mockReturnValue(null),
       setItem: vi.fn(),
@@ -299,5 +358,140 @@ describe('pages/control.vue — 7. Auto-save', () => {
     await wrapper.vm.$nextTick()
     await wrapper.vm.$nextTick()
     expect(mockDebouncedSave).toHaveBeenCalled()
+  })
+})
+
+// ─── Phase 4 PR3: Composable Integration Tests ────────────────────────────────
+
+function defaultLocalStorage() {
+  vi.stubGlobal('localStorage', {
+    getItem: vi.fn().mockReturnValue(null),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  })
+}
+
+describe('pages/control.vue — 8. Sequencing enforcement', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockLoadPrefill.mockResolvedValue({})
+    defaultLocalStorage()
+  })
+
+  it('8.1 checks sequence on mount', async () => {
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    const pinia = createPinia()
+    mount(ControlPage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockCheckSequence).toHaveBeenCalled()
+  })
+
+  it('8.2 redirects to /ingreso when INGRESO not submitted', async () => {
+    mockCheckSequence.mockResolvedValue({
+      allowed: false,
+      redirectTo: '/ingreso',
+      reason: 'Form "ingreso" must be submitted first',
+    })
+    const pinia = createPinia()
+    mount(ControlPage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockPush).toHaveBeenCalledWith('/ingreso')
+  })
+
+  it('8.3 shows warning toast when sequence check fails', async () => {
+    mockCheckSequence.mockResolvedValue({
+      allowed: false,
+      redirectTo: '/ingreso',
+      reason: 'Must complete INGRESO first',
+    })
+    const pinia = createPinia()
+    mount(ControlPage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockShowToast).toHaveBeenCalledWith('warning', expect.any(String))
+  })
+})
+
+describe('pages/control.vue — 9. Cross-form prefill', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    defaultLocalStorage()
+  })
+
+  it('9.1 loads prefill data from INGRESO on mount', async () => {
+    mockLoadPrefill.mockResolvedValue({ callID: 'CALL-PREFILL', custmrName: 'Cliente Test' })
+    const pinia = createPinia()
+    mount(ControlPage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockLoadPrefill).toHaveBeenCalled()
+  })
+
+  it('9.2 applies prefill data via applyPrefill', async () => {
+    mockLoadPrefill.mockResolvedValue({ callID: 'CALL-PREFILL' })
+    const pinia = createPinia()
+    mount(ControlPage, { global: { plugins: [pinia] } })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockApplyPrefill).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ callID: 'CALL-PREFILL' }),
+    )
+  })
+})
+
+describe('pages/control.vue — 10. Validation & userId', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    mockFetch.mockResolvedValue(null)
+    mockCheckSequence.mockResolvedValue({ allowed: true })
+    mockLoadPrefill.mockResolvedValue({})
+    mockMarkFormSubmitted.mockResolvedValue(undefined)
+    defaultLocalStorage()
+  })
+
+  it('10.1 validates form before submit', async () => {
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockFetch.mockResolvedValue({ success: true })
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      expect(mockValidateForm).toHaveBeenCalled()
+    }
+  })
+
+  it('10.2 blocks submit and shows error toast on validation failure', async () => {
+    mockValidateForm.mockResolvedValue({ valid: false, errors: [{ field: 'callID', message: 'Required' }] })
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      expect(mockFetch).not.toHaveBeenCalledWith('/api/sbo9/control/submit', expect.anything())
+      expect(mockShowToast).toHaveBeenCalledWith('error', expect.any(String))
+    }
+  })
+
+  it('10.3 passes userId in submit body', async () => {
+    mockValidateForm.mockResolvedValue({ valid: true, errors: [] })
+    mockFetch.mockResolvedValue({ success: true })
+    const pinia = createPinia()
+    const wrapper = mountPage(pinia)
+    await flushMount()
+    const vm = wrapper.vm as { handleSubmit?: () => Promise<void> }
+    if (vm.handleSubmit) {
+      await vm.handleSubmit()
+      const submitCall = (mockFetch as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c: unknown[]) => c[0] === '/api/sbo9/control/submit',
+      )
+      expect(submitCall?.[1]?.body).toHaveProperty('userId')
+    }
   })
 })

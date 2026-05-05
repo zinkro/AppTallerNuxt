@@ -5,7 +5,6 @@ import { saveDraft } from '../../../utils/redisClient'
 import { extractUserId } from '../../../utils/helpers/userContext'
 
 const DRAFT_KEY_PREFIX = 'draft:CONTROL'
-const DEFAULT_USER = 'default-user'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

@@ -3,8 +3,8 @@
  * Determines if a form can be submitted based on prerequisite chain.
  */
 
-export type { FormType } from './types/sbo9'
 import type { FormType } from './types/sbo9'
+export type { FormType } from './types/sbo9'
 
 export interface SequenceResult {
   allowed: boolean

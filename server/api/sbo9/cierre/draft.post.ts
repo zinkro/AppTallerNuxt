@@ -25,7 +25,6 @@ export function parseDraftBody(body: unknown): unknown {
 }
 
 const DRAFT_KEY_PREFIX = 'draft:CIERRE'
-const DEFAULT_USER = 'default-user'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

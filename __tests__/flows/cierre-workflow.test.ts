@@ -30,6 +30,34 @@ vi.mock('@/composables/useAutoSave', () => ({
 
 vi.stubGlobal('definePageMeta', vi.fn())
 
+const mockCheckSequence = vi.fn()
+const mockMarkFormSubmitted = vi.fn()
+vi.mock('@/composables/useFormSequencing', () => ({
+  useFormSequencing: () => ({
+    checkSequence: mockCheckSequence,
+    markFormSubmitted: mockMarkFormSubmitted,
+    getCurrentFormIndex: vi.fn().mockReturnValue(3),
+    canGoBackward: vi.fn().mockReturnValue(true),
+  }),
+}))
+
+vi.mock('@/composables/useFormValidation', () => ({
+  useFormValidation: () => ({
+    validateForm: vi.fn().mockResolvedValue({ valid: true, errors: [] }),
+    validateStep: vi.fn().mockResolvedValue({ valid: true, errors: [] }),
+    validateField: vi.fn().mockResolvedValue({ valid: true }),
+    getStepSchema: vi.fn(),
+  }),
+}))
+
+vi.mock('@/composables/useToastNotifier', () => ({
+  useToastNotifier: () => ({
+    showToast: vi.fn(),
+    dismissToast: vi.fn(),
+    activeToasts: { value: [] },
+  }),
+}))
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function mountPage(pinia = createPinia()) {
@@ -56,6 +84,7 @@ describe('Cierre Workflow — 1. Form loads from localStorage', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
   })
 
   it('1.1 form loads all 9 fields from localStorage draft', async () => {
@@ -108,6 +137,7 @@ describe('Cierre Workflow — 2. Auto-save on field change', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
     mockLocalStorage()
   })
@@ -131,6 +161,7 @@ describe('Cierre Workflow — 3. Validation gating', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
     mockLocalStorage()
   })
@@ -199,6 +230,7 @@ describe('Cierre Workflow — 4. Submit success', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -238,6 +270,7 @@ describe('Cierre Workflow — 5. Submit error', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -263,6 +296,7 @@ describe('Cierre Workflow — 6. Navigation after success', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockLocalStorage()
   })
 
@@ -307,6 +341,7 @@ describe('Cierre Workflow — 7. Data persistence', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    mockCheckSequence.mockResolvedValue({ allowed: true })
     mockFetch.mockResolvedValue(null)
   })
 
