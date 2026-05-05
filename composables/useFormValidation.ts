@@ -1,35 +1,112 @@
 import { reactive, computed, type Ref } from 'vue'
-import type { ZodTypeAny } from 'zod'
+import type { ZodTypeAny, ZodObject, ZodRawShape } from 'zod'
+import type { FormStep, ValidationResult, FieldError } from '../server/utils/types/validation'
+import { ingresoSchema, ingresoStepSchemas } from './schemas/ingresoSchema'
+import { controlSchema, controlStepSchemas } from './schemas/controlSchema'
+import { entregaSchema, entregaStepSchemas } from './schemas/entregaSchema'
+import { cierreSchema, cierreStepSchemas } from './schemas/cierreSchema'
+
+// ─── Legacy interface (preserved for backward compatibility) ───────────────────
 
 export interface FormValidation {
-  /** Get the error message for a specific field */
   getFieldError(fieldName: string): string | undefined
-  /** Set an error message for a specific field */
   setFieldError(fieldName: string, message: string): void
-  /** Clear the error for a specific field */
   clearFieldError(fieldName: string): void
-  /** Validate a single field value against a schema */
   validateField(fieldName: string, value: unknown, schema: ZodTypeAny): Promise<boolean>
-  /** Validate all fields for a step */
   validateStep(
     stepIndex: number,
     data: Record<string, unknown>,
     schema: ZodTypeAny,
   ): Promise<boolean>
-  /** Get all current errors */
   getAllErrors(): Record<string, string>
-  /** Reactive flag: true when there are no errors */
   isValid: Ref<boolean>
 }
 
-/**
- * useFormValidation — lightweight validation layer wrapping zod schemas.
- * Maintains a reactive error map. Integrates with step schemas from
- * ingresoFieldDefinitions. Designed to be used alongside the Pinia store.
- */
-export function useFormValidation(): FormValidation {
-  const errors = reactive<Record<string, string>>({})
+// ─── Extended interface (Phase 4 per-form API) ─────────────────────────────────
 
+export interface PerFormValidation {
+  validateForm(data: Record<string, unknown>): Promise<ValidationResult>
+  validateStep(step: FormStep, data: Record<string, unknown>): Promise<ValidationResult>
+  validateField(field: string, value: unknown): Promise<{ valid: boolean; message?: string }>
+  getStepSchema(step: FormStep): ZodObject<ZodRawShape>
+}
+
+// ─── Registry ─────────────────────────────────────────────────────────────────
+
+type FormName = 'ingreso' | 'control' | 'entrega' | 'cierre'
+
+const formSchemas: Record<FormName, ZodObject<ZodRawShape>> = {
+  ingreso: ingresoSchema,
+  control: controlSchema,
+  entrega: entregaSchema,
+  cierre: cierreSchema,
+}
+
+const formStepSchemas: Record<FormName, Record<number, ZodObject<ZodRawShape>>> = {
+  ingreso: ingresoStepSchemas,
+  control: controlStepSchemas,
+  entrega: entregaStepSchemas,
+  cierre: cierreStepSchemas,
+}
+
+// ─── Helper: zod result → ValidationResult ────────────────────────────────────
+
+function toValidationResult(result: ReturnType<ZodObject<ZodRawShape>['safeParse']>): ValidationResult {
+  if (result.success) return { valid: true, errors: [] }
+  const errors: FieldError[] = result.error.issues.map(issue => ({
+    field: String(issue.path[0] ?? '_root'),
+    message: issue.message,
+  }))
+  return { valid: false, errors }
+}
+
+// ─── Overloads ────────────────────────────────────────────────────────────────
+
+export function useFormValidation(form: FormName): PerFormValidation
+export function useFormValidation(): FormValidation
+export function useFormValidation(form?: FormName): FormValidation | PerFormValidation {
+  if (form) {
+    return buildPerFormValidation(form)
+  }
+  return buildLegacyValidation()
+}
+
+// ─── Per-form implementation ──────────────────────────────────────────────────
+
+function buildPerFormValidation(form: FormName): PerFormValidation {
+  const fullSchema = formSchemas[form]
+  const stepSchemas = formStepSchemas[form]
+
+  function getStepSchema(step: FormStep): ZodObject<ZodRawShape> {
+    return stepSchemas[step] ?? fullSchema
+  }
+
+  async function validateForm(data: Record<string, unknown>): Promise<ValidationResult> {
+    return toValidationResult(fullSchema.safeParse(data))
+  }
+
+  async function validateStep(step: FormStep, data: Record<string, unknown>): Promise<ValidationResult> {
+    const schema = getStepSchema(step)
+    return toValidationResult(schema.safeParse(data))
+  }
+
+  async function validateField(field: string, value: unknown): Promise<{ valid: boolean; message?: string }> {
+    // Build a partial schema with just this field from the full schema
+    const shape = fullSchema.shape
+    if (!(field in shape)) return { valid: true }
+    const fieldSchema = shape[field as keyof typeof shape]
+    const result = fieldSchema.safeParse(value)
+    if (result.success) return { valid: true }
+    return { valid: false, message: result.error.issues[0]?.message }
+  }
+
+  return { validateForm, validateStep, validateField, getStepSchema }
+}
+
+// ─── Legacy implementation (unchanged) ───────────────────────────────────────
+
+function buildLegacyValidation(): FormValidation {
+  const errors = reactive<Record<string, string>>({})
   const isValid = computed(() => Object.keys(errors).length === 0)
 
   function getFieldError(fieldName: string): string | undefined {
@@ -53,7 +130,6 @@ export function useFormValidation(): FormValidation {
     value: unknown,
     schema: ZodTypeAny,
   ): Promise<boolean> {
-    // Build a minimal object with only this field and parse a partial schema
     const singleFieldSchema = schema.pick?.({ [fieldName]: true }) ?? schema
     const obj = { [fieldName]: value }
     const result = singleFieldSchema.safeParse(obj)
@@ -61,7 +137,6 @@ export function useFormValidation(): FormValidation {
       clearFieldError(fieldName)
       return true
     }
-    // Find the error specific to this field
     const fieldError = result.error.issues.find((i: { path: (string | number)[] }) =>
       i.path.includes(fieldName),
     )
@@ -78,13 +153,11 @@ export function useFormValidation(): FormValidation {
   ): Promise<boolean> {
     const result = schema.safeParse(data)
     if (result.success) {
-      // Clear any step-related errors that are now valid
       for (const key of Object.keys(data)) {
         clearFieldError(key)
       }
       return true
     }
-    // Map zod errors to field errors
     for (const issue of result.error.issues) {
       const fieldName = issue.path[0] as string
       if (fieldName) {
