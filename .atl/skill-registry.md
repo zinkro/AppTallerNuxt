@@ -1,22 +1,23 @@
 # Skill Registry - AppTallerNuxt
 
 **Project**: AppTallerNuxt  
-**Updated**: 2026-05-04  
+**Updated**: 2026-05-05  
+**Phase**: 4 (Frontend Integration)
 **Mode**: Hybrid (engram + openspec)
 
 ## Available Skills
 
 ### SDD Lifecycle
-| Skill | Trigger | Purpose |
-|-------|---------|---------|
-| `sdd-init` | Initialize project | ✅ Completed |
-| `sdd-propose` | Create change proposal | → Next: `/sdd-new apptallernuxt-migration` |
-| `sdd-spec` | Write specifications | → For each phase |
-| `sdd-design` | Technical design | → After proposal |
-| `sdd-tasks` | Task breakdown | → Before implementation |
-| `sdd-apply` | Implementation | → Execute tasks |
-| `sdd-verify` | Validation | → After apply |
-| `sdd-archive` | Close change | → Final archival |
+| Skill | Trigger | Purpose | Status |
+|-------|---------|---------|--------|
+| `sdd-init` | Initialize project | ✅ Completed (Phase 4) | Done |
+| `sdd-propose` | Create change proposal | → Phase 4 component breakdown | Next |
+| `sdd-spec` | Write specifications | → Per component/feature | Next |
+| `sdd-design` | Technical design | → After proposal | Next |
+| `sdd-tasks` | Task breakdown | → Before implementation | Next |
+| `sdd-apply` | Implementation | → Execute tasks | Next |
+| `sdd-verify` | Validation | → After apply | Next |
+| `sdd-archive` | Close change | → Final archival | Next |
 
 ### Framework-Specific Skills
 | Skill | Trigger | Purpose |
@@ -116,8 +117,19 @@
 ## Project Context
 
 **Stack**: Nuxt 4.4 + Vue 3.5 + Vuetify 4 + Docker + sbo9dataapi  
+**Phase**: 4 Frontend Integration (Backend Phase 3 complete)  
 **Persistence**: Hybrid (openspec + engram)  
-**Strict TDD**: ✅ Enabled  
-**Testing Runner**: Vitest + Playwright  
+**Strict TDD**: ✅ Enabled (770 tests, 0 regressions)
+**Testing Runner**: Vitest (unit) + @vue/test-utils (integration) + Playwright (E2E)  
+**Backend Status**: ✅ Production-ready (4-form workflow, B1 integration, circuit breaker, audit logging)
 
-**Next**: `/sdd-new apptallernuxt-migration`
+## Phase 4 Focus
+
+- Frontend components for 4-form workflow (Ingreso → Control → Entrega → Cierre)
+- Form validation & state management (Pinia + Vee-Validate)
+- Mobile-first responsive design (Vuetify 4)
+- User authentication & role-based access control
+- E2E testing with Playwright
+- Performance optimization (lazy loading, code splitting)
+
+**Next**: `/sdd-new apptallernuxt-phase4-frontend` or `/sdd-explore component-architecture`

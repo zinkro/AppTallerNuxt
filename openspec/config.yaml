@@ -1,29 +1,35 @@
 schema: spec-driven
 project: AppTallerNuxt
 created: 2026-05-03
+updated: 2026-05-05
 mode: hybrid
+phase: 4-frontend-integration
 
 context: |
-  Tech stack: Nuxt 4.4 + Vue 3.5 + Vuetify 4 + TypeScript + Pinia
-  Backend: sbo9dataapi (PHP REST API v1/v2)
+  Tech stack: Nuxt 4.4 + Vue 3.5 + Vuetify 4 + TypeScript + Pinia + Vee-Validate
+  Backend: Phase 3 Complete — B1 integration with 4-form workflow (Ingreso → Control → Entrega → Cierre)
+  Backend: sbo9dataapi (PHP REST API v1/v2) + Redis + PDF generation + Circuit breaker
   Architecture: Proxy middleware pattern (Nuxt `/api/sbo9/*` → sbo9dataapi)
-  Frontend workflows: Ingreso (intake) + Control Visual (inspection) + Entrega (delivery)
+  Frontend workflows: Ingreso (intake) + Control Visual (inspection) + Entrega (delivery) + Cierre (closure)
   Forms: 40+ fields, signature pads, PDF export, mobile-first (360px+)
   Deployment: Docker multi-stage (dev + prod profiles) + Nginx reverse proxy
+  Testing: Vitest (770 tests passing) + @vue/test-utils + Playwright E2E
+  Status: Backend Phase 3 production-ready; Phase 4 frontend implementation
 
 strict_tdd: true
 
 testing:
   runner: vitest
   command: npm run test
+  status: 770 tests passing, 0 regressions, 0 type errors, 28 lint warnings (non-blocking)
   layers:
-    unit: ✅ vitest
-    integration: ✅ @nuxt/test-utils
-    e2e: ✅ playwright
-  coverage: ✅ vitest --coverage
-  linter: ✅ eslint
+    unit: ✅ vitest (happy-dom environment)
+    integration: ✅ @vue/test-utils + @nuxt/test-utils
+    e2e: ✅ playwright (configured but not yet active)
+  coverage: ✅ vitest --coverage (via @vitest/coverage-v8)
+  linter: ✅ eslint (@nuxt/eslint config)
   formatter: ✅ prettier
-  type_checker: ✅ tsc
+  type_checker: ✅ nuxt typecheck (tsc + vue-tsc)
 
 rules:
   proposal:
@@ -51,13 +57,18 @@ rules:
     - Document any deviations from plan
     - Preserve rollback procedures
 
-phase_1_status: archived
-archived_date: 2026-05-03
-archive_location: openspec/changes/archive/2026-05-03-apptallernuxt-migration/
-completed_date: 2026-05-03
-tests_passing: 113
-pr_count: 4
-artifacts_location: openspec/specs/phase-1-setup/
+phase_status:
+  phase_1_status: archived (2026-05-03)
+  phase_2_status: archived (2026-05-03)
+  phase_3_status: archived (2026-05-05) — backend complete, 8 PRs, 770 tests passing
+  phase_4_status: in-progress — frontend integration (4 forms) + authentication + user management
+
+phase_completion:
+  phase_1_tests: 113
+  phase_2_tests: 494
+  phase_3_tests: 770
+  total_tests: 770 (cumulative)
+  archive_location: openspec/changes/archive/
 
 references:
   source_architecture: /home/zinkro/Coding/appTallerV2/Docu/funcionamiento-detallado.md
