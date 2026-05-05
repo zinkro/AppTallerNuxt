@@ -45,3 +45,16 @@ export interface RefreshTokenRecord {
   usedAt: Date | null
   createdAt: Date
 }
+
+export type PermissionMatrix = {
+  [formType: string]: {
+    technician: boolean
+    supervisor: boolean
+    admin: boolean
+  }
+}
+
+export interface RouteAccess {
+  pattern: RegExp
+  allowedRoles: Role[]
+}
