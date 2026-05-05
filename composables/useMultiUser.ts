@@ -1,6 +1,7 @@
 /**
- * useMultiUser — Phase 4 PR2
+ * useMultiUser — Phase 4 PR2 + Phase 5 auth integration
  * Extracts userId from query param, header, auth context, or falls back to 'default-user'.
+ * Phase 5: NUXT_PUBLIC_ENABLE_AUTH flag integration
  */
 
 import { computed } from 'vue'
@@ -9,6 +10,11 @@ export interface UserContext {
   query: Record<string, unknown>
   headers: Record<string, string>
   auth: { userId: string } | null
+}
+
+export interface AuthConfig {
+  enabled: boolean
+  jwtUserId: string | null
 }
 
 const DEFAULT_USER = 'default-user'
@@ -33,6 +39,18 @@ export function extractUserId(ctx: UserContext): string {
   }
 
   return DEFAULT_USER
+}
+
+/**
+ * Pure function — Phase 5 auth-aware extraction
+ * If NUXT_PUBLIC_ENABLE_AUTH is true and jwtUserId is provided, use JWT userId.
+ * Otherwise fall back to extractUserId (backward compatible).
+ */
+export function extractUserIdWithAuth(ctx: UserContext, authConfig: AuthConfig): string {
+  if (authConfig.enabled && authConfig.jwtUserId) {
+    return authConfig.jwtUserId
+  }
+  return extractUserId(ctx)
 }
 
 /**
