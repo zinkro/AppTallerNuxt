@@ -2,7 +2,7 @@
 
 **Project**: AppTallerNuxt  
 **Updated**: 2026-05-05  
-**Phase**: 4 (Frontend Integration)
+**Phase**: 5 (Authentication & User Management)  
 **Mode**: Hybrid (engram + openspec)
 
 ## Available Skills
@@ -117,19 +117,21 @@
 ## Project Context
 
 **Stack**: Nuxt 4.4 + Vue 3.5 + Vuetify 4 + Docker + sbo9dataapi  
-**Phase**: 4 Frontend Integration (Backend Phase 3 complete)  
+**Phase**: 5 Authentication & User Management (Phase 4 Frontend & Phase 3 Backend complete)  
 **Persistence**: Hybrid (openspec + engram)  
-**Strict TDD**: ✅ Enabled (770 tests, 0 regressions)
+**Strict TDD**: ✅ Enabled (933 tests, 0 regressions)
 **Testing Runner**: Vitest (unit) + @vue/test-utils (integration) + Playwright (E2E)  
 **Backend Status**: ✅ Production-ready (4-form workflow, B1 integration, circuit breaker, audit logging)
+**Frontend Status**: ✅ Production-ready (4 pages, composables, dashboard, validation, sequencing)
 
-## Phase 4 Focus
+## Phase 5 Focus
 
-- Frontend components for 4-form workflow (Ingreso → Control → Entrega → Cierre)
-- Form validation & state management (Pinia + Vee-Validate)
-- Mobile-first responsive design (Vuetify 4)
-- User authentication & role-based access control
-- E2E testing with Playwright
-- Performance optimization (lazy loading, code splitting)
+- JWT authentication (token generation, validation, refresh)
+- Role-based access control (RBAC) — technician, supervisor, admin
+- User provisioning & profile management
+- Session management (token expiry, revocation, refresh token rotation)
+- Multi-factor authentication (MFA) optional / phased
+- Audit trail for authentication events
+- Integration with Phase 4 forms (user context, permission checks)
 
-**Next**: `/sdd-new apptallernuxt-phase4-frontend` or `/sdd-explore component-architecture`
+**Next**: `/sdd-explore authentication-architecture` or `/sdd-new apptallernuxt-phase5-authentication`

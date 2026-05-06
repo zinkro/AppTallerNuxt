@@ -18,15 +18,29 @@ global.readBody = async (_event: unknown): Promise<unknown> => {
 }
 global.createError = ({
   statusCode,
+  statusMessage,
   message,
   data,
 }: {
   statusCode: number
-  message: string
+  statusMessage?: string
+  message?: string
   data?: unknown
 }): Error & { statusCode: number; data?: unknown } => {
-  const err = new Error(message) as Error & { statusCode: number; data?: unknown }
+  const msg = statusMessage ?? message ?? 'Error'
+  const err = new Error(msg) as Error & { statusCode: number; data?: unknown }
   err.statusCode = statusCode
   err.data = data
   return err
 }
+
+// Nuxt page/route composables stubs
+global.definePageMeta = (_meta: unknown): void => {}
+global.defineNuxtRouteMiddleware = (fn: unknown) => fn
+global.navigateTo = (_path: string | unknown): unknown => _path
+global.getRouterParam = (_event: unknown, name: string): string | undefined => {
+  const params = (global as Record<string, unknown>).__test_router_params__ as Record<string, string> | undefined ?? {}
+  return params[name]
+}
+global.setCookie = (_event: unknown, _name: string, _value: string, _opts?: unknown): void => {}
+global.deleteCookie = (_event: unknown, _name: string, _opts?: unknown): void => {}

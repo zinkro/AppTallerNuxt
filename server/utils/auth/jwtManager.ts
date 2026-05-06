@@ -4,13 +4,27 @@
 import jwt from 'jsonwebtoken'
 import type { User, JWTPayload } from './types'
 
-const JWT_SECRET = process.env.NUXT_JWT_SECRET || 'dev-secret-unsafe'
 const ACCESS_TTL = 300 // 5 minutes
 const REFRESH_TTL = 604800 // 7 days
 
-if (!process.env.NUXT_JWT_SECRET && process.env.NODE_ENV === 'production') {
-  console.warn('[auth] WARN: NUXT_JWT_SECRET is not set — using unsafe dev secret in production!')
+// Validate JWT secret before allowing any token operations
+function getJWTSecret(): string {
+  const secret = process.env.NUXT_JWT_SECRET
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'CRITICAL: NUXT_JWT_SECRET environment variable is required in production. ' +
+        'Set it before starting the application.',
+      )
+    }
+    // Dev environment: use unsafe secret but warn
+    console.warn('[auth] DEV MODE: Using unsafe JWT secret. Set NUXT_JWT_SECRET for production.')
+    return 'dev-secret-unsafe-do-not-use-in-prod'
+  }
+  return secret
 }
+
+const JWT_SECRET = getJWTSecret()
 
 function buildPayload(user: User, type: 'access' | 'refresh'): Omit<JWTPayload, 'iat' | 'exp'> {
   return {
