@@ -1,66 +1,69 @@
-# =============================================================================
-# Stage 1: Builder
-# =============================================================================
-FROM node:20-alpine AS builder
+# creado: 2026.mayo.06
+# Igualado al patrón de sbo9v2
+# Multi-stage: base -> development -> builder -> production
 
-WORKDIR /app
+#=================================================================
+# Etapa base: dependencias comunes
+#=================================================================
+FROM node:20-alpine AS base
+ENV TZ=America/Santiago
+RUN apk add --no-cache tzdata nginx openssl curl && \
+    rm -rf /var/cache/apk/*
+WORKDIR /usr/src
 
-# Install dependencies first (layer caching)
-COPY package*.json ./
-RUN npm ci --frozen-lockfile
-
-# Copy source and build
-COPY . .
-RUN npm run build
-
-# =============================================================================
-# Stage 2: Production
-# =============================================================================
-FROM node:20-alpine AS prod
-
-# Install dumb-init for proper PID 1 signal handling
-RUN apk add --no-cache dumb-init
-
-WORKDIR /app
-
-# Copy built output and production dependencies
-COPY --from=builder /app/.output ./
-COPY --from=builder /app/node_modules ./node_modules
-
-# Run as non-root user
-USER node
-
-ENV NODE_ENV=production
-ENV NUXT_HOST=0.0.0.0
-ENV NUXT_PORT=3000
-
-EXPOSE 3000
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost:3000/api/health || exit 1
-
-ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "server/index.mjs"]
-
-# =============================================================================
-# Stage 3: Development
-# =============================================================================
-FROM node:20-alpine AS dev
-
-WORKDIR /app
-
-# Install dependencies (dev includes all)
-COPY package*.json ./
-RUN npm ci
-
-# Copy source (will be overridden by bind mount in dev)
-COPY . .
-
+#=================================================================
+# Etapa intermedia: desarrollo
+#=================================================================
+FROM base AS development
 ENV NODE_ENV=development
 ENV NUXT_HOST=0.0.0.0
 ENV NUXT_PORT=3000
+ENV NITRO_PORT=3000
+WORKDIR /usr/src/app
+# Copiar .env de desarrollo
+COPY .env.dev .env
+# Copiar configuración de Nginx y entrypoint
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh && \
+    mkdir -p /etc/nginx/certs && \
+    chown -R node:node /etc/nginx/certs
+EXPOSE 80 443 24678
+ENTRYPOINT ["/docker-entrypoint.sh"]
+CMD ["dev"]
 
-# HMR websocket port
-EXPOSE 3000 24678
+#=================================================================
+# Etapa builder: instala dependencias y compila si es producción
+#=================================================================
+FROM base AS builder
+ARG NODE_ENV=production
+ENV NODE_ENV=${NODE_ENV}
+COPY package*.json ./app/
+WORKDIR /usr/src/app
+RUN npm ci --frozen-lockfile
+COPY . .
+RUN if [ "$NODE_ENV" = "production" ]; then npm run build ; fi
 
-CMD ["npm", "run", "dev"]
+#=================================================================
+# Etapa final: producción
+#=================================================================
+FROM base AS production
+ENV NODE_ENV=production
+ENV NUXT_HOST=0.0.0.0
+ENV NUXT_PORT=3000
+ENV NITRO_PORT=3000
+WORKDIR /usr/src
+COPY --from=builder /usr/src/app/.output .output
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+COPY --from=builder /usr/src/app/package.json .
+# Copiar .env de producción
+COPY .env.prod .env
+# Copiar configuración de Nginx y entrypoint
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh && \
+    mkdir -p /etc/nginx/certs && \
+    chown -R node:node /etc/nginx/certs
+EXPOSE 80 443
+ENTRYPOINT ["/docker-entrypoint.sh"]
+CMD ["prod"]

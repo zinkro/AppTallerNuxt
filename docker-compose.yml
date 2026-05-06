@@ -1,43 +1,133 @@
+# Docker Compose Multi-Stage para AppTallerNuxt
+# SSL: Certificados Let's Encrypt centralizados en /etc/letsencrypt
+#
+# DESARROLLO:  docker compose --profile dev up
+# PRODUCCIÓN:  docker compose --profile prod up -d
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# YAML Anchors - Configuración reutilizable
+# ═══════════════════════════════════════════════════════════════════════════════
+x-common-env: &common-env
+  DEPLOYED_BY: Zinkro
+  TZ: America/Santiago
+  NUXT_HOST: 0.0.0.0
+  NUXT_PORT: 3000
+  NITRO_PORT: 3000
+  SSL_DOMAIN: ${SSL_DOMAIN:-apptaller.autovidrios.cl}
+
+x-common-config: &common-config
+  domainname: hchdcentral.local
+  restart: unless-stopped
+
+x-common-healthcheck: &common-healthcheck
+  test: [ "CMD", "curl", "-fk", "https://localhost/api/health" ]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 40s
+
+x-common-logging: &common-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SERVICIOS
+# ═══════════════════════════════════════════════════════════════════════════════
 services:
-  app:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # DESARROLLO
+  # ─────────────────────────────────────────────────────────────────────────────
+  apptaller_dev_svc:
+    <<: *common-config
+    profiles: [ "dev" ]
+    env_file:
+      - .env.dev
     build:
       context: .
       dockerfile: Dockerfile
-      target: prod
-    container_name: apptaller-app
-    restart: unless-stopped
+      target: development
+    image: apptaller:dev
+    container_name: apptaller_dev
+    hostname: apptaller_dev
     environment:
-      - NODE_ENV=production
-      - NUXT_API_SECRET=${NUXT_API_SECRET}
-      - SAP_API_URL=${SAP_API_URL}
-      - REDIS_URL=${REDIS_URL}
-    expose:
-      - "3000"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
+      <<: *common-env
+      NODE_ENV: development
+    volumes:
+      - ./:/usr/src/app
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     networks:
-      - apptaller-net
+      app-network:
+        ipv4_address: 172.18.0.20
+    ports:
+      - "63000:80"
+      - "63443:443"
+      - "63678:24678"
+    healthcheck:
+      <<: *common-healthcheck
+    logging:
+      <<: *common-logging
 
-  nginx:
-    image: nginx:1.27-alpine
-    container_name: apptaller-nginx
+  # Redis para desarrollo
+  redis_dev:
+    profiles: [ "dev" ]
+    image: redis:7-alpine
+    container_name: apptaller_redis_dev
+    hostname: redis
     restart: unless-stopped
+    networks:
+      app-network:
+        ipv4_address: 172.18.0.21
+    ports:
+      - "6379:6379"
+    logging:
+      <<: *common-logging
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # PRODUCCIÓN
+  # ─────────────────────────────────────────────────────────────────────────────
+  apptaller_prod_svc:
+    <<: *common-config
+    profiles: [ "prod" ]
+    env_file:
+      - .env.prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    image: apptaller:prod
+    container_name: apptaller_prod
+    hostname: apptaller_prod
+    restart: always
+    environment:
+      <<: *common-env
+      NODE_ENV: production
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      app-network:
+        ipv4_address: 172.18.0.10
     ports:
       - "80:80"
       - "443:443"
-    volumes:
-      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./docker/certs:/etc/nginx/certs:ro
-    depends_on:
-      app:
-        condition: service_healthy
-    networks:
-      - apptaller-net
+    healthcheck:
+      <<: *common-healthcheck
+    logging:
+      <<: *common-logging
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# REDES
+# ═══════════════════════════════════════════════════════════════════════════════
 networks:
-  apptaller-net:
-    driver: bridge
+  app-network:
+    name: container-net
+    external: true
