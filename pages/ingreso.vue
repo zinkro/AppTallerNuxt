@@ -91,6 +91,17 @@
       <!-- Step 5: Aceptación -->
       <template #step-4>
         <div class="form-step">
+          <!-- Summary from previous steps -->
+          <div class="form-summary pa-4 mb-4">
+            <h3 class="text-h6 mb-3">Resumen del Vehículo</h3>
+            <v-row class="text-body-2">
+              <v-col v-for="field in step1Fields.slice(0, 6)" :key="field.name" cols="6">
+                <span class="text-grey">{{ field.label }}:</span>
+                <div class="font-weight-medium">{{ formStore.form[field.name as keyof typeof formStore.form] ?? '-' }}</div>
+              </v-col>
+            </v-row>
+          </div>
+
           <FormFieldText
             label="Email"
             type="email"
@@ -171,7 +182,7 @@ const isSubmitting = ref(false)
 const { debouncedSave, autoSaveError, lastSaveTime } = useAutoSave(
   () => formStore.form,
   '/api/sbo9/ingreso/draft',
-  2000,
+  500,
 )
 
 const autoSaveStatus = computed(() => {
@@ -214,7 +225,16 @@ onMounted(async () => {
 })
 
 // ─── Step validation ──────────────────────────────────────────────────────────
-function canProceedToStep(_step: number): boolean {
+function canProceedToStep(step: number): boolean {
+  const stepFields = fieldDefinitions.filter((f) => f.step === step && f.required === true)
+
+  for (const field of stepFields) {
+    const value = formStore.form[field.name as keyof typeof formStore.form]
+    if (value === undefined || value === null || value === '') {
+      return false
+    }
+  }
+
   return true
 }
 
@@ -249,3 +269,13 @@ async function handleSubmit(): Promise<void> {
 // Expose handleSubmit for testing
 defineExpose({ handleSubmit })
 </script>
+
+<style scoped>
+.form-summary {
+  background: rgb(var(--v-theme-surface));
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+</style>
