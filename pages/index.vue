@@ -7,6 +7,6 @@
 
 <script setup lang="ts">
 definePageMeta({
-  layout: 'default',
+  // layout: 'default', // commented - layouts dir does not exist yet
 })
 </script>

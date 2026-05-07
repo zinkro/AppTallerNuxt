@@ -5,6 +5,16 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // Nuxt 4 location for future
+  // future: {
+  //   compatibilityVersion: 4,
+  // },
+
+  srcDir: '.',
+  dir: {
+    pages: 'pages',
+  },
+
   modules: ['@nuxt/eslint', '@pinia/nuxt'],
 
   typescript: {
