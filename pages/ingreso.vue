@@ -25,34 +25,134 @@
 
       <!-- Step 2: Tablero -->
       <template #step-1>
-        <div class="form-step">
-          <FormFieldRange
-            label="Condición"
-            :model-value="formStore.form.tableroCondicion"
-            :min="0"
-            :max="10"
-            @update:model-value="formStore.setField('tableroCondicion', $event)"
+        <v-card flat>
+          <v-card-title class="text-h5 pa-0 mb-4">
+            <v-icon start color="primary">mdi-gauge</v-icon>
+            Control del Vehículo
+          </v-card-title>
+          <v-card-subtitle class="pa-0 mb-4">
+            Complete los datos de control del vehículo
+          </v-card-subtitle>
+          
+          <div class="form-step">
+          <!-- Fuel Gauge -->
+          <FuelGauge
+            label="Nivel de Combustible"
+            :model-value="formStore.form.combustible"
+            @update:model-value="formStore.setField('combustible', $event)"
           />
-          <FormFieldRange
-            label="Limpieza"
-            :model-value="formStore.form.tableroLimpieza"
-            :min="0"
-            :max="10"
-            @update:model-value="formStore.setField('tableroLimpieza', $event)"
-          />
-          <FormFieldRange
-            label="Daños"
-            :model-value="formStore.form.tablerodanos"
-            :min="0"
-            :max="10"
-            @update:model-value="formStore.setField('tablerodanos', $event)"
-          />
-          <PhotoUpload
-            label="Foto Tablero"
-            @change="formStore.setField('tableroFoto', $event)"
-          />
-          <DiagramPad label="Diagrama Tablero" />
+
+          <v-divider class="my-6" />
+
+          <!-- Kilometers Input -->
+          <v-row>
+            <v-col cols="12" md="6">
+              <v-text-field
+                :model-value="formStore.form.km"
+                label="Kilometraje Actual"
+                type="number"
+                prefix="KM"
+                variant="outlined"
+                hide-details
+                @update:model-value="formStore.setField('km', Number($event))"
+              />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-text-field
+                :model-value="formStore.form.nivelMotor"
+                label="Nivel de Aceite Motor"
+                type="number"
+                suffix="mm"
+                variant="outlined"
+                hide-details
+                @update:model-value="formStore.setField('nivelMotor', Number($event))"
+              />
+            </v-col>
+          </v-row>
+
+          <v-divider class="my-6" />
+
+          <!-- Dashboard Photo - to check for alarms/warnings -->
+          <v-card variant="outlined" class="mb-4">
+            <v-card-title class="text-subtitle-1">
+              <v-icon start color="warning">mdi-alert-circle</v-icon>
+              Foto del Tablero (Alarmas)
+            </v-card-title>
+            <v-card-text>
+              <p class="text-body-2 text-grey mb-4">
+                Tome una foto del tablero para registrar posibles alarmas o warnings.
+              </p>
+              <PhotoUpload
+                label="Foto Tablero / Panel"
+                :max-files="1"
+                accept="image/*"
+                @change="formStore.setField('tableroFoto', $event)"
+              />
+            </v-card-text>
+          </v-card>
+
+          <!-- Condition Sliders -->
+          <v-row class="mt-4">
+            <v-col cols="12" md="6">
+              <v-card variant="tonal" class="pa-4">
+                <div class="text-subtitle-2 mb-2">Condición General</div>
+                <v-slider
+                  :model-value="formStore.form.tableroCondicion"
+                  :min="0"
+                  :max="10"
+                  :step="1"
+                  show-ticks="always"
+                  tick-size="4"
+                  color="primary"
+                  @update:model-value="formStore.setField('tableroCondicion', $event)"
+                >
+                  <template #append>
+                    <v-chip color="primary" size="small">
+                      {{ formStore.form.tableroCondicion }}/10
+                    </v-chip>
+                  </template>
+                </v-slider>
+              </v-card>
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-card variant="tonal" class="pa-4">
+                <div class="text-subtitle-2 mb-2">Limpieza</div>
+                <v-slider
+                  :model-value="formStore.form.tableroLimpieza"
+                  :min="0"
+                  :max="10"
+                  :step="1"
+                  show-ticks="always"
+                  tick-size="4"
+                  color="success"
+                  @update:model-value="formStore.setField('tableroLimpieza', $event)"
+                >
+                  <template #append>
+                    <v-chip color="success" size="small">
+                      {{ formStore.form.tableroLimpieza }}/10
+                    </v-chip>
+                  </template>
+                </v-slider>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <DiagramPad label="Diagrama de Daños" />
+          
+          <!-- Photo Upload - Check alarms/warnings -->
+          <v-alert
+            type="info"
+            variant="tonal"
+            class="mt-6"
+            density="compact"
+          >
+            <template #prepend>
+              <v-icon>mdi-camera</v-icon>
+            </template>
+            La foto del tablero permite registrar alarmas o warningsdel panel
+          </v-alert>
         </div>
+        </v-card>
       </template>
 
       <!-- Step 3: Accesorios -->
@@ -178,6 +278,7 @@ import FormFieldRadio from '@/components/form/FormFieldRadio.vue'
 import PhotoUpload from '@/components/form/PhotoUpload.vue'
 import DiagramPad from '@/components/form/DiagramPad.vue'
 import FirmaPad from '@/components/form/FirmaPad.vue'
+import FuelGauge from '@/components/form/FuelGauge.vue'
 
 definePageMeta({
   layout: 'default',
