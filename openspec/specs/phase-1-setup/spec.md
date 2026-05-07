@@ -41,7 +41,7 @@ A `docker-compose.yml` with profiles MUST define services for `app`, `nginx`, an
 
 - GIVEN `docker-compose.yml` exists
 - WHEN `docker compose up` is executed
-- THEN the app is accessible via Nginx at `http://localhost:80` (HTTP) and `https://localhost:443` (HTTPS)
+- THEN the app is accessible via Nginx at `http://localhost:63000` (HTTP mapped to 80) and `https://localhost:63443` (HTTPS mapped to 443)
 - AND the app container port is NOT directly reachable from the host
 
 ---
@@ -81,8 +81,9 @@ Static paths (`/images/`, `/css/`, `/js/`) MUST return `Cache-Control: max-age=3
 
 ### Requirement: Nuxt 4.4 Project Scaffolding
 
-The project MUST be initialized with Nuxt 4.4, TypeScript strict mode, Vuetify 4 integration, and Playwright for E2E testing.
+The project MUST be initialized with Nuxt 4.4, TypeScript strict mode, Vuetify integration via vuetify-nuxt-module, and Playwright for E2E testing.
 
+`nuxt.config.ts` MUST enable `vuetify-nuxt-module` in modules list.  
 `nuxt.config.ts` MUST enable auto-imports for `components/`, `composables/`, and `utils/`.  
 `nuxt.config.ts` MUST expose `runtimeConfig` reading from `process.env.NUXT_*`.  
 `package.json` MUST include scripts: `dev`, `build`, `preview`, `test`, `lint`, `format`, `type-check`.  
@@ -233,7 +234,7 @@ describe("Phase 1 SETUP", () => {
   describe("Docker", () => {
     test("development image builds with HMR support")
     test("production image is under 800 MB")
-    test("docker compose --profile dev up exposes app via Nginx on :80 and :443")
+    test("docker compose --profile dev up exposes app via Nginx on :63000 (HTTP) and :63443 (HTTPS)")
   })
 
   describe("Nginx", () => {
