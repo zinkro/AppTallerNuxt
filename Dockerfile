@@ -20,16 +20,21 @@ ENV NUXT_HOST=0.0.0.0
 ENV NUXT_PORT=3000
 ENV NITRO_PORT=3000
 WORKDIR /usr/src/app
+# Copiar package.json y source code
+COPY package*.json ./
+COPY . .
 # Copiar .env de desarrollo
 COPY .env.dev .env
 # Copiar configuración de Nginx y entrypoint
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/docker-entrypoint.sh /docker-entrypoint.sh
+# Copiar certificados autofirmados para desarrollo
+COPY docker/certs /etc/nginx/certs
 RUN chmod +x /docker-entrypoint.sh && \
     mkdir -p /etc/nginx/certs && \
     chown -R node:node /etc/nginx/certs
 EXPOSE 80 443 24678
-ENTRYPOINT ["/docker-entrypoint.sh"]
+ENTRYPOINT ["sh", "/docker-entrypoint.sh"]
 CMD ["dev"]
 
 #=================================================================
@@ -65,5 +70,5 @@ RUN chmod +x /docker-entrypoint.sh && \
     mkdir -p /etc/nginx/certs && \
     chown -R node:node /etc/nginx/certs
 EXPOSE 80 443
-ENTRYPOINT ["/docker-entrypoint.sh"]
+ENTRYPOINT ["sh", "/docker-entrypoint.sh"]
 CMD ["prod"]
