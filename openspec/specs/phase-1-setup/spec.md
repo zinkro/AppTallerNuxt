@@ -79,6 +79,32 @@ Static paths (`/images/`, `/css/`, `/js/`) MUST return `Cache-Control: max-age=3
 
 ---
 
+### Requirement: Optimized Production Docker Image
+
+The Dockerfile MUST produce a lean production image by excluding development-only artifacts.
+
+The builder stage MUST install only production dependencies: `npm ci --omit=dev` OR use `npm install --omit=dev --omit=optional`.  
+The production stage MUST copy ONLY: `.output/`, `node_modules/` (production filter), and `package.json`.  
+The production image MUST NOT include: test files (`*.test.ts`, `*.spec.ts`), Vitest, Playwright, ESLint, Prettier, TypeScript (dev), or source maps.  
+Playwright browsers MUST NOT be installed in the production image.  
+The final image size SHOULD be minimized to exclude ~200MB+ of dev tooling.
+
+#### Scenario: Production image excludes dev dependencies
+
+- GIVEN the Dockerfile is built for production
+- WHEN `docker build --target production` completes
+- THEN `node_modules` contains only production packages
+- AND no `*.test.ts` or `*.spec.ts` files exist in the image
+- AND `vitest`, `playwright`, `eslint` are not present
+
+#### Scenario: Production build generates no source maps
+
+- GIVEN the production build completes
+- WHEN the `.output` directory is examined
+- THEN source maps are disabled (`GENERATE_SOURCEMAP=false`)
+
+---
+
 ### Requirement: Nuxt 4.4 Project Scaffolding
 
 The project MUST be initialized with Nuxt 4.4, TypeScript strict mode, Vuetify integration via vuetify-nuxt-module, and Playwright for E2E testing.
@@ -86,7 +112,7 @@ The project MUST be initialized with Nuxt 4.4, TypeScript strict mode, Vuetify i
 `nuxt.config.ts` MUST enable `vuetify-nuxt-module` in modules list.  
 `nuxt.config.ts` MUST enable auto-imports for `components/`, `composables/`, and `utils/`.  
 `nuxt.config.ts` MUST expose `runtimeConfig` reading from `process.env.NUXT_*`.  
-`package.json` MUST include scripts: `dev`, `build`, `preview`, `test`, `lint`, `format`, `type-check`.  
+`package.json` MUST include scripts: `dev`, `build`, `preview`, `test`, `test:e2e`, `test:e2e:ui`, `lint`, `format`, `type-check`.  
 An `.env.example` file MUST exist with placeholder keys: `NUXT_API_SECRET`, `REDIS_URL`, `SAP_API_URL`.
 
 #### Scenario: Dev server starts with HMR
