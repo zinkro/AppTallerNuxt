@@ -27,8 +27,15 @@ export function isProtectedRoute(path: string): boolean {
 }
 
 export default defineNuxtRouteMiddleware((to) => {
-  // Only guard if NUXT_PUBLIC_ENABLE_AUTH is enabled
-  if (process.env.NUXT_PUBLIC_ENABLE_AUTH !== 'true') return
+  // Auth is DISABLED by default - only enable with explicit flag
+  if (process.env.NUXT_PUBLIC_ENABLE_AUTH !== 'true') {
+    // Set a temp user for development
+    const auth = useAuthStore()
+    if (!auth.user) {
+      auth.setDevUser({ id: 'dev-user', email: 'dev@local', role: 'technician' })
+    }
+    return
+  }
 
   if (!isProtectedRoute(to.path)) return
 

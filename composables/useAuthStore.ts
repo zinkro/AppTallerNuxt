@@ -111,6 +111,12 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = null
   }
 
+  // Set a dev user for testing without auth
+  function setDevUser(devUser: User): void {
+    user.value = devUser
+    tokens.value = { accessToken: 'dev-token', refreshToken: 'dev-refresh' }
+  }
+
   return {
     user,
     tokens,
@@ -126,5 +132,6 @@ export const useAuthStore = defineStore('auth', () => {
     refresh,
     logout,
     clearError,
+    setDevUser,
   }
 })
