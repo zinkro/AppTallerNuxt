@@ -1,17 +1,17 @@
 <template>
-  <fieldset class="form-field-radio">
-    <legend>{{ label }}</legend>
-    <label v-for="opt in options" :key="opt.value" class="radio-option">
-      <input
-        type="radio"
-        :value="opt.value"
-        :checked="modelValue === opt.value"
-        @change="$emit('update:modelValue', opt.value)"
-      >
-      {{ opt.label }}
-    </label>
-    <div v-if="error" class="text-error">{{ error }}</div>
-  </fieldset>
+  <v-radio-group
+    :model-value="modelValue"
+    :label="label"
+    :error="!!error"
+    @update:model-value="$emit('update:modelValue', $event)"
+  >
+    <v-radio
+      v-for="opt in options"
+      :key="opt.value"
+      :label="opt.label"
+      :value="opt.value"
+    />
+  </v-radio-group>
 </template>
 
 <script setup lang="ts">

@@ -1,16 +1,24 @@
 <template>
-  <div class="form-field-text">
-    <label>{{ label }}</label>
-    <input
-      :type="type"
-      :value="modelValue"
-      :placeholder="placeholder"
-      :readonly="readonly || undefined"
-      @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-    >
-    <div v-if="error" class="text-error">{{ error }}</div>
-    <div v-if="help" class="text-caption">{{ help }}</div>
-  </div>
+  <v-text-field
+    :model-value="modelValue"
+    :label="label"
+    :type="type"
+    :placeholder="placeholder"
+    :readonly="readonly"
+    :error="!!error"
+    :variant="readonly ? 'outlined' : 'outlined'"
+    :density="compact"
+    :hide-details="!error && !help"
+    persistent-hint
+    @update:model-value="$emit('update:modelValue', $event)"
+  >
+    <template v-if="help" #hint>
+      {{ help }}
+    </template>
+    <template v-if="error" #validation-message>
+      {{ error }}
+    </template>
+  </v-text-field>
 </template>
 
 <script setup lang="ts">

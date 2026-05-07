@@ -1,14 +1,21 @@
 <template>
   <div class="form-field-range">
-    <label>{{ label }} <span class="range-value">{{ modelValue }}</span></label>
-    <input
-      type="range"
+    <v-slider
+      :model-value="modelValue"
+      :label="label"
       :min="min"
       :max="max"
-      :value="modelValue"
-      @input="$emit('update:modelValue', Number(($event.target as HTMLInputElement).value))"
+      :step="1"
+      :thumb-label="true"
+      :show-thumb="true"
+      color="primary"
+      tick-off
+      @update:model-value="$emit('update:modelValue', $event)"
     >
-    <div v-if="error" class="text-error">{{ error }}</div>
+      <template #append>
+        <span class="text-h6 font-weight-bold">{{ modelValue }}</span>
+      </template>
+    </v-slider>
   </div>
 </template>
 
@@ -23,3 +30,9 @@ defineProps({
 
 defineEmits(['update:modelValue'])
 </script>
+
+<style scoped>
+.form-field-range {
+  padding: 8px 0;
+}
+</style>

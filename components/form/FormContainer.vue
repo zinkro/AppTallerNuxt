@@ -1,50 +1,50 @@
 <template>
-  <div class="form-container">
-    <!-- Step titles -->
-    <div class="form-container__steps">
-      <span
-        v-for="(step, idx) in steps"
-        :key="idx"
-        class="form-container__step-title"
-        :class="{ active: currentStep === idx }"
-      >
-        {{ step.title }}
-      </span>
-    </div>
+  <v-card class="form-container" elevation="2">
+    <v-tabs v-model="currentStep" bg-color="primary">
+      <v-tab v-for="(s, idx) in steps" :key="idx" :value="idx + 1">
+        {{ s.title }}
+      </v-tab>
+    </v-tabs>
 
-    <!-- Current step content -->
-    <div
-      v-for="(step, idx) in steps"
-      v-show="currentStep === idx"
-      :key="idx"
-      :data-testid="`step-content-${idx}`"
-    >
-      <slot :name="`step-${idx}`"/>
-    </div>
+    <v-window v-model="currentStep">
+      <v-window-item v-for="(s, idx) in steps" :key="idx" :value="idx + 1">
+        <v-card-text>
+          <slot :name="`step-${idx}`"/>
+        </v-card-text>
+      </v-window-item>
+    </v-window>
 
-    <!-- Navigation buttons -->
-    <div class="form-container__nav">
-      <button
-        v-if="currentStep > 0"
-        data-testid="btn-back"
+    <v-divider />
+
+    <v-card-actions>
+      <v-btn
+        v-if="currentStep > 1"
+        variant="outlined"
+        prepend-icon="mdi-arrow-left"
         @click="previousStep"
-      >Back</button>
-
-      <button
-        v-if="currentStep < steps.length - 1"
-        data-testid="btn-next"
-        :disabled="!canProceedToStep(currentStep) || undefined"
+      >
+        Back
+      </v-btn>
+      <v-spacer />
+      <v-btn
+        v-if="currentStep < steps.length"
+        color="primary"
+        append-icon="mdi-arrow-right"
+        :disabled="!canProceedToStep(currentStep)"
         @click="nextStep"
-      >Next</button>
-
-      <button
-        v-else
-        data-testid="btn-submit"
-        :disabled="isSubmitting || undefined"
+      >
+        Next
+      </v-btn>
+      <v-btn
+        v-if="currentStep === steps.length"
+        color="success"
+        :loading="isSubmitting"
         @click="handleSubmit"
-      >Submit</button>
-    </div>
-  </div>
+      >
+        Submit
+      </v-btn>
+    </v-card-actions>
+  </v-card>
 </template>
 
 <script setup lang="ts">
@@ -61,21 +61,21 @@ const props = defineProps({
 
 const emit = defineEmits(['submit'])
 
-const currentStep = ref(0)
+const currentStep = ref(1)
 
 function canProceedToStep(step: number): boolean {
   if (!props.canProceed) return true
-  return props.canProceed(step)
+  return props.canProceed(step - 1)
 }
 
 function nextStep() {
-  if (canProceedToStep(currentStep.value) && currentStep.value < props.steps.length - 1) {
+  if (canProceedToStep(currentStep.value) && currentStep.value < props.steps.length) {
     currentStep.value++
   }
 }
 
 function previousStep() {
-  if (currentStep.value > 0) {
+  if (currentStep.value > 1) {
     currentStep.value--
   }
 }
@@ -84,3 +84,9 @@ function handleSubmit() {
   emit('submit')
 }
 </script>
+
+<style scoped>
+.form-container {
+  margin: 16px 0;
+}
+</style>
