@@ -17,31 +17,31 @@ Establish the foundational infrastructure layer: Docker containerization, Nuxt 4
 
 ### Requirement: Docker Multi-Stage Build
 
-The project MUST provide a multi-stage `Dockerfile` with two named targets: `dev` and `prod`.
+The project MUST provide a multi-stage `Dockerfile` with two named targets: `development` and `production`.
 
-The `dev` target MUST bind-mount source code, enable HMR via `NUXT_NITRO_LISTEN_0_0_0_0=true`, and expose port 3000.  
-The `prod` target MUST follow a builder→runtime pattern, produce an image under 800 MB (compressed), and include a `HEALTHCHECK` instruction.  
-A `docker-compose.yml` MUST define services for `app` (unexposed) and `nginx` (public on :8080).  
-A `docker-compose.dev.yml` MUST define services for `app` and `redis` (for Phase 3 caching).
+The `development` target MUST bind-mount source code, enable HMR via `NUXT_NITRO_LISTEN_0_0_0_0=true`, and expose port 3000.  
+The `production` target MUST follow a builder→runtime pattern, produce an image under 800 MB (compressed), and include a `HEALTHCHECK` instruction.  
+A `docker-compose.yml` MUST define services for `app` (unexposed) and `nginx` (public on :80 and :443 for dev; HTTPS in production).  
+A `docker-compose.yml` with profiles MUST define services for `app`, `nginx`, and `redis` (for Phase 3 caching).
 
 #### Scenario: Dev image with HMR
 
 - GIVEN the Dockerfile exists
-- WHEN `docker build -f Dockerfile --target dev .` is executed
+- WHEN `docker build -f Dockerfile --target development .` is executed
 - THEN the dev image builds successfully
 - AND the running container serves HMR on port 3000
 
 #### Scenario: Prod image size constraint
 
 - GIVEN the Dockerfile exists
-- WHEN `docker build -f Dockerfile --target prod .` is executed
+- WHEN `docker build -f Dockerfile --target production .` is executed
 - THEN the resulting image MUST be under 800 MB (gzip-compressed)
 
 #### Scenario: Compose stack accessible via Nginx
 
 - GIVEN `docker-compose.yml` exists
-- WHEN `docker-compose up` is executed
-- THEN the app is accessible via Nginx at `http://localhost:8080`
+- WHEN `docker compose up` is executed
+- THEN the app is accessible via Nginx at `http://localhost:80` (HTTP) and `https://localhost:443` (HTTPS)
 - AND the app container port is NOT directly reachable from the host
 
 ---
@@ -231,9 +231,9 @@ A pre-commit hook stub SHOULD be documented; Husky integration MAY be deferred t
 ```typescript
 describe("Phase 1 SETUP", () => {
   describe("Docker", () => {
-    test("dev image builds with HMR support")
-    test("prod image is under 800 MB")
-    test("docker-compose up exposes app via Nginx on :8080")
+    test("development image builds with HMR support")
+    test("production image is under 800 MB")
+    test("docker compose --profile dev up exposes app via Nginx on :80 and :443")
   })
 
   describe("Nginx", () => {
@@ -272,8 +272,8 @@ describe("Phase 1 SETUP", () => {
 
 | # | Criterion | Verified by |
 |---|-----------|-------------|
-| 1 | Docker builds (dev + prod) succeed | `docker build --target dev/prod` |
-| 2 | `docker-compose up` starts app + nginx | manual + test |
+| 1 | Docker builds (development + production) succeed | `docker build --target development/production` |
+| 2 | `docker compose --profile dev up` starts app + nginx | manual + test |
 | 3 | Nginx http→https redirect works | `curl -I http://localhost` |
 | 4 | Nuxt dev server runs with HMR | `npm run dev` |
 | 5 | `/server/api/sbo9/` structure exists | filesystem check |
