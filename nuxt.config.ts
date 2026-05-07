@@ -5,21 +5,44 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
-  // Nuxt 4 location for future
-  // future: {
-  //   compatibilityVersion: 4,
-  // },
-
   srcDir: '.',
   dir: {
     pages: 'pages',
   },
 
-  modules: ['@nuxt/eslint', '@pinia/nuxt'],
+  build: {
+    transpile: ['vuetify'],
+  },
+
+  vite: {
+    css: {
+      preprocessorOptions: {
+        scss: {
+          api: 'modern',
+        },
+      },
+    },
+  },
+
+  modules: [
+    'vuetify-nuxt-module',
+    '@pinia/nuxt',
+  ],
+
+  vuetify: {
+    moduleOptions: {
+      styles: true,
+    },
+    vuetifyOptions: {
+      theme: {
+        defaultTheme: 'light',
+      },
+    },
+  },
 
   typescript: {
     strict: true,
-    typeCheck: false, // disable for smoother dev experience
+    typeCheck: false,
   },
 
   imports: {
@@ -37,12 +60,5 @@ export default defineNuxtConfig({
     '@pages': resolve(__dirname, './pages'),
     '@server': resolve(__dirname, './server'),
     '@utils': resolve(__dirname, './utils'),
-  },
-
-  nitro: {
-    prerender: {
-      crawlLinks: false,
-      routes: ['/sitemap.xml', '/robots.txt'],
-    },
   },
 })

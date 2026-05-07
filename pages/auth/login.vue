@@ -1,70 +1,104 @@
 <template>
-  <div class="login-page">
-    <h1>Login</h1>
+  <v-app>
+    <v-main>
+      <v-container class="fill-height" fluid>
+        <v-row justify="center" align="center">
+          <v-col cols="12" sm="8" md="4">
+            <v-card class="elevation-12">
+              <v-toolbar color="primary" dark flat>
+                <v-toolbar-title>AppTaller - Login</v-toolbar-title>
+              </v-toolbar>
 
-    <form @submit.prevent="handleSubmit">
-      <div class="form-group">
-        <label for="email">Email</label>
-        <input
-          id="email"
-          v-model="email"
-          type="email"
-          name="email"
-          required
-          autocomplete="email"
-          placeholder="you@example.com"
-        >
-      </div>
+              <v-card-text>
+                <v-form ref="form" @submit.prevent="handleSubmit">
+                  <v-text-field
+                    v-model="email"
+                    label="Email"
+                    type="email"
+                    prepend-icon="mdi-email"
+                    required
+                    autocomplete="email"
+                    placeholder="you@example.com"
+                    :rules="[rules.required, rules.email]"
+                  />
 
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          v-model="password"
-          type="password"
-          name="password"
-          required
-          autocomplete="current-password"
-          placeholder="••••••••"
-        >
-      </div>
+                  <v-text-field
+                    v-model="password"
+                    label="Password"
+                    :type="showPassword ? 'text' : 'password'"
+                    prepend-icon="mdi-lock"
+                    :append-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
+                    required
+                    autocomplete="current-password"
+                    placeholder="••••••••"
+                    :rules="[rules.required]"
+                    @click:append="showPassword = !showPassword"
+                  />
 
-      <div v-if="authStore.error" class="error-message" data-testid="error-message">
-        {{ authStore.error }}
-      </div>
+                  <v-alert
+                    v-if="authStore.error"
+                    type="error"
+                    class="mt-2"
+                    data-testid="error-message"
+                  >
+                    {{ authStore.error }}
+                  </v-alert>
 
-      <button type="submit" :disabled="authStore.isLoading">
-        {{ authStore.isLoading ? 'Logging in...' : 'Login' }}
-      </button>
-    </form>
+                  <v-btn
+                    type="submit"
+                    color="primary"
+                    block
+                    class="mt-4"
+                    :loading="authStore.isLoading"
+                  >
+                    Login
+                  </v-btn>
+                </v-form>
+              </v-card-text>
 
-    <p>
-      No account?
-      <a href="/auth/register">Register here</a>
-    </p>
-  </div>
+              <v-card-actions>
+                <span>No account?</span>
+                <v-btn variant="text" color="primary" to="/auth/register">
+                  Register here
+                </v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
+      </v-container>
+    </v-main>
+  </v-app>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/composables/useAuthStore'
 
-definePageMeta({ layout: 'default' })
+definePageMeta({
+  layout: false, // Use Vuetify layout instead
+})
 
-const router = useRouter()
 const authStore = useAuthStore()
 
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
+
+const rules = {
+  required: (v: string) => !!v || 'Field required',
+  email: (v: string) => /.+@.+\..+/.test(v) || 'Email must be valid',
+}
 
 async function handleSubmit(): Promise<void> {
+  if (!email.value || !password.value) return
+  
   authStore.clearError()
   await authStore.login(email.value, password.value)
+  
   if (!authStore.error) {
     email.value = ''
     password.value = ''
-    router.push('/ingreso')
+    navigateTo('/ingreso')
   }
 }
 </script>
