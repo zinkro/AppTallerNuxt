@@ -163,7 +163,7 @@ const submitError = ref<string | null>(null)
 const { debouncedSave, autoSaveError, lastSaveTime } = useAutoSave(
   () => store.formData,
   '/api/sbo9/entrega/draft',
-  2000,
+  500,
 )
 
 const autoSaveStatus = computed(() => {
