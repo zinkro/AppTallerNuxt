@@ -118,6 +118,37 @@
           />
         </div>
       </template>
+
+      <!-- Step 6: Documentos (new) -->
+      <template #step-5>
+        <div class="form-step">
+          <h3 class="text-h6 mb-4">Documentos Adjuntos</h3>
+          
+          <FormFieldText
+            label="Número de Seguro"
+            :model-value="formStore.form.numeroSeguro"
+            @update:model-value="formStore.setField('numeroSeguro', $event)"
+          />
+          
+          <FormFieldText
+            label="Compañía de Seguros"
+            :model-value="formStore.form.compañiaSeguros"
+            @update:model-value="formStore.setField('compañiaSeguros', $event)"
+          />
+          
+          <FormFieldText
+            label="Tipo de Servicio"
+            :model-value="formStore.form.tipoServicio"
+            @update:model-value="formStore.setField('tipoServicio', $event)"
+          />
+          
+          <FormFieldText
+            label="Observaciones"
+            :model-value="formStore.form.observaciones"
+            @update:model-value="formStore.setField('observaciones', $event)"
+          />
+        </div>
+      </template>
     </FormContainer>
 
     <!-- Auto-save status -->
@@ -173,6 +204,7 @@ const steps = [
   { title: 'Accesorios' },
   { title: 'Inspección Exterior' },
   { title: 'Aceptación' },
+  { title: 'Documentos' },
 ]
 
 // ─── Submitting state ─────────────────────────────────────────────────────────
